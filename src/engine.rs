@@ -50,8 +50,7 @@ pub fn build_runtime() -> tokio::runtime::Runtime {
 
 fn parse_effort(raw: &str) -> Option<ReasoningEffort> {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "" => None,
-        "none" => Some(ReasoningEffort::None),
+        "" | "none" | "auto" => None,
         "minimal" => Some(ReasoningEffort::Minimal),
         "low" => Some(ReasoningEffort::Low),
         "medium" => Some(ReasoningEffort::Medium),
@@ -232,7 +231,7 @@ fn describe_ai_error(err: &AiError) -> String {
     match err.reason() {
         AiErrorReason::RateLimit { .. } => format!("免费模型触发限流（429）{}", retry),
         AiErrorReason::QuotaExceeded { .. } => format!("免费额度已用完{}", retry),
-        AiErrorReason::Authentication => "API Key 无效或未授权".to_string(),
+        AiErrorReason::Authentication => "API Key 无效或未授权（若使用 OFM 本地转发，请在 DSH 设置 → Our Free Model → 本地转发 开启服务并检查密钥）".to_string(),
         AiErrorReason::ContextOverflow => "输入超出模型上下文长度".to_string(),
         AiErrorReason::PayloadTooLarge => "请求体超出大小限制".to_string(),
         AiErrorReason::ContentFilter => "内容被安全策略拦截".to_string(),
@@ -592,7 +591,7 @@ pub async fn ping(cfg: &Config, model_override: Option<&str>) -> PingResult {
         .api_key(eff.model.api_key.clone())
         .base_url(eff.model.base_url.clone());
     let mut request = Request::prompt(provider.chat(model_id.as_str()), "只回复 OK 两个字母，不要解释。")
-        .max_tokens(32)
+        .max_tokens(256)
         .temperature(0.0);
     if let Some(e) = parse_effort(&eff.model.effort) {
         request = request.reasoning_effort(e);

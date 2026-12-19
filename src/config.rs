@@ -5,10 +5,10 @@ use std::path::PathBuf;
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn default_base_url() -> String {
-    "https://opencode.ai/inference/openai/v1".to_string()
+    "http://127.0.0.1:18899/v1".to_string()
 }
 fn default_api_key() -> String {
-    "public".to_string()
+    String::new()
 }
 fn default_model() -> String {
     "deepseek-v4.1-flash-free".to_string()
@@ -21,10 +21,10 @@ fn default_fallback() -> Vec<String> {
     ]
 }
 fn default_effort() -> String {
-    "low".to_string()
+    String::new()
 }
 fn default_timeout() -> u64 {
-    45
+    90
 }
 fn default_true() -> bool {
     true
@@ -232,6 +232,19 @@ impl Config {
                 c.model.timeout_secs = secs;
             }
         }
+        let explicit_base = env_any(&["OC_NL_BASE_URL"]).is_some();
+        let explicit_key = env_any(&["OC_NL_API_KEY", "AGY_NL_API_KEY"]).is_some();
+        let base_is_loopback = c.model.base_url.starts_with("http://127.0.0.1")
+            || c.model.base_url.starts_with("http://localhost");
+        let key_unset = c.model.api_key.trim().is_empty() || c.model.api_key.trim() == "public";
+        if base_is_loopback && (key_unset && !explicit_key) {
+            if let Some((ofm_url, ofm_key)) = detect_ofm_gateway() {
+                if !explicit_base && c.model.base_url.trim_end_matches('/') == "http://127.0.0.1:18899/v1" {
+                    c.model.base_url = ofm_url;
+                }
+                c.model.api_key = ofm_key;
+            }
+        }
         c
     }
 
@@ -286,12 +299,12 @@ pub fn env_any(keys: &[&str]) -> Option<String> {
     None
 }
 
-/// Parse timeout like "45", "45s", "45.5s" into clamped seconds (3..=120), legacy default 20.
+/// Parse timeout like "90", "90s", "90.5s" into clamped seconds (3..=300).
 fn parse_timeout(raw: &str) -> Option<u64> {
     let t = raw.trim().to_ascii_lowercase();
     let t = t.strip_suffix('s').unwrap_or(&t);
     let v: f64 = t.parse().ok()?;
-    Some(v.round().clamp(3.0, 120.0) as u64)
+    Some(v.round().clamp(3.0, 300.0) as u64)
 }
 
 pub fn config_path() -> PathBuf {
@@ -399,4 +412,42 @@ pub fn zshrc_has_plugin() -> bool {
                 })
         })
         .unwrap_or(false)
+}
+
+pub fn ofm_settings_path() -> PathBuf {
+    let dsh_home = std::env::var("DSH_HOME")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home_dir().join(".dsh"));
+    dsh_home.join("our-free-model").join("settings.json")
+}
+
+/// Auto-discover a running OFM (dsh-our-free-model) local OpenAI-compatible forward gateway.
+/// Returns `Some((base_url, forward_key))` when `forward.enabled` is true and `forwardKey` is set.
+pub fn detect_ofm_gateway() -> Option<(String, String)> {
+    let text = fs::read_to_string(ofm_settings_path()).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let forward = v.get("forward")?;
+    let enabled = forward.get("enabled").and_then(|b| b.as_bool()).unwrap_or(false);
+    if !enabled {
+        return None;
+    }
+    let key = v
+        .get("forwardKey")
+        .and_then(|s| s.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())?;
+    let host = forward
+        .get("host")
+        .and_then(|s| s.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("127.0.0.1");
+    let port = forward
+        .get("port")
+        .and_then(|p| p.as_u64())
+        .filter(|p| *p > 0 && *p <= 65535)
+        .unwrap_or(18899);
+    Some((format!("http://{}:{}/v1", host, port), key.to_string()))
 }
