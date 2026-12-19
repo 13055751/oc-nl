@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>oc-nl · 墨线终端任务手账</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar manga-panel">
+      <div class="tape tape-top" aria-hidden="true"></div>
+      <div class="brand">
+        <div class="emblem" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="54" height="54" role="img">
+            <rect x="20" y="6" width="24" height="10" rx="2.5" fill="#18181b"/>
+            <path d="M17 16h30v10c0 5 6 8 6 15v13a6 6 0 0 1-6 6H17a6 6 0 0 1-6-6V41c0-7 6-10 6-15V16z" fill="#fffdf8" stroke="#18181b" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M15 38c4-4 9 3 13-1s8 2 12-1 7 1 9 0v13a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V38z" fill="#18181b"/>
+            <path d="M22 27l5 4-5 4" fill="none" stroke="#18181b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M31 35h8" stroke="#facc15" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="36" cy="45" r="2" fill="#facc15"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>oc-nl</h1>
+          <p class="brand-sub">墨线终端任务手账</p>
+        </div>
+        <div class="stamp vermilion-stamp">OC-NL<br>CONFIG</div>
+      </div>
+      <p class="tagline">零登录 · 免费模型 · 本地配置台</p>
+
+      <nav class="nav" aria-label="主导航">
+        <button class="nav-tab active" data-tab="overview" type="button">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 13h6V4H4v9zm0 7h6v-4H4v4zm10 0h6v-9h-6v9zm0-16v4h6V4h-6z"/></svg>
+          <span class="nav-zh">概览</span><span class="nav-en">Overview</span>
+        </button>
+        <button class="nav-tab" data-tab="models" type="button">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9L12 2zm0 2.3L7.6 6.8 12 9.2l4.4-2.4L12 4.3zM6 8.6v5.9l5 2.8v-5.9L6 8.6zm12 0l-5 2.8v5.9l5-2.8V8.6z"/></svg>
+          <span class="nav-zh">模型与服务</span><span class="nav-en">Models</span>
+        </button>
+        <button class="nav-tab" data-tab="prompt" type="button">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 3h11l4 4v14H5V3zm10 1.8V8h3.2L15 4.8zM7.5 11h9v1.8h-9V11zm0 3.4h9v1.8h-9v-1.8zm0 3.4h6v1.8h-6v-1.8z"/></svg>
+          <span class="nav-zh">提示词</span><span class="nav-en">Prompt</span>
+        </button>
+        <button class="nav-tab" data-tab="triggers" type="button">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+          <span class="nav-zh">触发规则</span><span class="nav-en">Triggers</span>
+        </button>
+        <button class="nav-tab" data-tab="playground" type="button">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M3 4h18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm2 3v10h14V7H5zm2 2h4v2H7V9zm0 4h7v2H7v-2zm9-4l3 2.5-3 2.5V9z"/></svg>
+          <span class="nav-zh">测试台</span><span class="nav-en">Playground</span>
+        </button>
+        <button class="nav-tab" data-tab="logs" type="button">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 4h16v3H4V4zm0 5h16v3H4V9zm0 5h10v3H4v-3zm12.5 1.2L19 17l-2.5 1.8V15.2zM4 19h8v2H4v-2z"/></svg>
+          <span class="nav-zh">日志</span><span class="nav-en">Logs</span>
+        </button>
+        <button class="nav-tab" data-tab="about" type="button">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm-1 6h2v7h-2v-7zm0-3h2v2h-2V7z"/></svg>
+          <span class="nav-zh">关于与备份</span><span class="nav-en">About</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <span class="ink-pill">LOCAL ONLY</span>
+        <span class="foot-note">所有请求只发往本机 <code>127.0.0.1</code></span>
+      </div>
+    </aside>
+
+    <main class="content">
+      <header class="topbar manga-panel">
+        <div class="topbar-info">
+          <span class="status-pill saved" id="statusPill">已保存</span>
+          <span class="model-pill" id="modelPill" title="当前主模型">模型：—</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="ink-btn ink-btn-ghost" id="resetBtn" type="button">恢复默认</button>
+          <button class="ink-btn ink-btn-ink" id="saveBtn" type="button">
+            <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 3h11l3 3v15H5V3zm3 2v5h7V5H8zm-1 8v5h10v-5H7z"/></svg>
+            保存配置
+          </button>
+        </div>
+      </header>
+      <div id="globalBanner" class="global-banner hidden" role="alert"></div>
+
+      <!-- 1. Overview -->
+      <section class="tab-panel active" id="panel-overview" data-panel="overview">
+        <div class="hero manga-panel stagger" style="--i:0">
+          <div class="hero-mascot">
+            <svg viewBox="0 0 150 150" class="mascot-svg" role="img" aria-label="墨滴吉祥物">
+              <ellipse cx="75" cy="132" rx="46" ry="7" fill="rgba(24,24,27,.14)"/>
+              <path d="M75 18c14 24 38 38 38 66a38 38 0 1 1-76 0c0-28 24-42 38-66z" fill="#18181b" stroke="#18181b" stroke-width="4" stroke-linejoin="round"/>
+              <path d="M52 82c2-11 9-18 17-24" fill="none" stroke="#fffdf8" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+              <ellipse cx="61" cy="86" rx="7" ry="9" fill="#fffdf8"/>
+              <ellipse cx="89" cy="86" rx="7" ry="9" fill="#fffdf8"/>
+              <circle cx="63" cy="88" r="3.4" fill="#18181b"/>
+              <circle cx="91" cy="88" r="3.4" fill="#18181b"/>
+              <circle cx="64.4" cy="86.4" r="1.1" fill="#fffdf8"/>
+              <circle cx="92.4" cy="86.4" r="1.1" fill="#fffdf8"/>
+              <path d="M67 102c5 5 11 5 16 0" fill="none" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="49" cy="98" r="5" fill="#dc2626" opacity=".75"/>
+              <circle cx="101" cy="98" r="5" fill="#dc2626" opacity=".75"/>
+              <path d="M110 44l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7z" fill="#facc15" stroke="#18181b" stroke-width="2"/>
+            </svg>
+            <span class="mascot-name">墨丸 · INK-BLOB</span>
+          </div>
+          <div class="hero-copy">
+            <div class="section-cap"><span class="cap-tag">01 / OVERVIEW</span><span>操作台概览</span></div>
+            <h2 class="hero-title">把自然语言，<span class="marker">墨水一划</span>直接做完。</h2>
+            <p class="hero-lead">在终端直接说一句需求，oc-nl 会多步执行命令、读取真实输出直到完成；同一终端保留会话记忆与当前目录，高风险命令先确认。在这里管理模型、提示词与触发词，改完记得按右上角的<strong>保存配置</strong>。</p>
+            <div class="meta-chips">
+              <span class="meta-chip">版本 <b id="metaVersion">—</b></span>
+              <span class="meta-chip">配置 <b id="metaConfigPath" class="mono">—</b></span>
+              <span class="meta-chip">二进制 <b id="metaBinary" class="mono">—</b></span>
+              <span class="meta-chip">zshrc <b id="metaZshrc">—</b></span>
+            </div>
+          </div>
+          <div class="speech-bubble hero-bubble">
+            <p id="heroBubbleText">“嘿！我是墨丸。配置只存在本机，Token 也只走本地接口，放心涂改。”</p>
+          </div>
+        </div>
+
+        <div class="stat-grid stagger" style="--i:1">
+          <div class="stat-card manga-panel">
+            <span class="stat-label">总请求 <em>TOTAL</em></span>
+            <strong class="stat-value" id="statTotal">0</strong>
+          </div>
+          <div class="stat-card manga-panel">
+            <span class="stat-label">成功率 <em>SUCCESS</em></span>
+            <strong class="stat-value" id="statSuccess">—</strong>
+          </div>
+          <div class="stat-card manga-panel">
+            <span class="stat-label">平均延迟 <em>LATENCY</em></span>
+            <strong class="stat-value" id="statLatency">—</strong>
+          </div>
+          <div class="stat-card manga-panel">
+            <span class="stat-label">当前模型 <em>ACTIVE</em></span>
+            <strong class="stat-value small" id="statModel">—</strong>
+          </div>
+        </div>
+
+        <div class="panel manga-panel stagger" style="--i:2">
+          <div class="section-cap"><span class="cap-tag">QUICK</span><span>快捷开关</span></div>
+          <div class="quick-grid">
+            <label class="switch-row" for="enabledSwitch">
+              <span>
+                <strong>启用 oc-nl 代理</strong>
+                <small>关闭后终端里的自然语言不再交给 oc-nl 执行</small>
+              </span>
+              <span class="switch">
+                <input type="checkbox" id="enabledSwitch">
+                <span class="switch-track"></span>
+              </span>
+            </label>
+            <div class="slider-row">
+              <div class="slider-head">
+                <strong>模型超时</strong>
+                <span class="num-badge"><b id="timeoutVal">45</b> 秒</span>
+              </div>
+              <input type="range" id="timeoutRange" min="10" max="120" step="1" value="45">
+              <div class="range-scale"><span>10s</span><span>65s</span><span>120s</span></div>
+            </div>
+            <div class="ping-row">
+              <button class="ink-btn ink-btn-gold" id="pingModelBtn" type="button">测试当前模型连通</button>
+              <span class="result-chip idle" id="pingModelResult">尚未测试</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Models -->
+      <section class="tab-panel" id="panel-models" data-panel="models">
+        <div class="section-cap"><span class="cap-tag">02 / MODELS</span><span>模型与服务</span></div>
+        <div class="panel manga-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">主模型选择</h2>
+              <p class="panel-desc">点击卡片设为第一顺位；失败时按下方回退链依次重试。</p>
+            </div>
+            <span class="ink-pill" id="modelSourcePill">来源：—</span>
+          </div>
+          <div class="model-grid" id="modelGrid">
+            <div class="empty-note">正在读取可用模型…</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel manga-panel">
+            <div class="panel-head">
+              <h2 class="panel-title">回退链 <small>Fallback chain</small></h2>
+            </div>
+            <ol class="fallback-list" id="fallbackList"></ol>
+            <div class="fallback-add">
+              <select id="fallbackAddSelect" aria-label="选择回退模型"></select>
+              <button class="ink-btn ink-btn-paper compact" id="fallbackAddBtn" type="button">＋ 加入回退</button>
+            </div>
+            <div class="fallback-preview" id="fallbackPreview">请求顺序：—</div>
+          </div>
+
+          <div class="panel manga-panel">
+            <div class="panel-head">
+              <h2 class="panel-title">连接参数 <small>Connection</small></h2>
+            </div>
+            <div class="form-grid">
+              <label class="field span-2">
+                <span>Base URL</span>
+                <input type="text" id="baseUrl" class="mono" spellcheck="false" placeholder="https://opencode.ai/inference/openai/v1">
+              </label>
+              <label class="field span-2">
+                <span>API Key</span>
+                <div class="input-with-btn">
+                  <input type="password" id="apiKey" class="mono" spellcheck="false" autocomplete="off" placeholder="public">
+                  <button class="ink-btn ink-btn-paper compact" id="toggleKey" type="button">显示</button>
+                </div>
+              </label>
+              <label class="field">
+                <span>推理强度 Effort</span>
+                <select id="effort">
+                  <option value="none">none</option>
+                  <option value="minimal">minimal</option>
+                  <option value="low">low</option>
+                  <option value="medium">medium</option>
+                  <option value="high">high</option>
+                  <option value="xhigh">xhigh</option>
+                  <option value="max">max</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>超时（秒）</span>
+                <input type="number" id="timeoutInput" min="1" max="600" step="1" inputmode="numeric">
+              </label>
+              <div class="field span-2 ping-row">
+                <button class="ink-btn ink-btn-gold" id="pingBtn" type="button">测试连通</button>
+                <span class="result-chip idle" id="pingResult">尚未测试</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Prompt -->
+      <section class="tab-panel" id="panel-prompt" data-panel="prompt">
+        <div class="section-cap"><span class="cap-tag">03 / PROMPT</span><span>提示词模板</span></div>
+        <div class="panel manga-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">任务代理模板 <small>agent_system</small></h2>
+              <p class="panel-desc">终端输入自然语言时的主模板：模型每步只返回一个 JSON 动作（执行命令或结束），由 <code>oc-nl agent</code> 直接执行并回传真实输出。占位符由代码替换，请保留 JSON 协议说明。</p>
+            </div>
+            <button class="ink-btn ink-btn-ghost" id="agentResetBtn" type="button">恢复默认</button>
+          </div>
+          <div class="placeholder-chips">
+            <span class="ph-label">可用占位符</span>
+            <code>{cwd}</code><code>{request}</code><code>{cmd}</code><code>{exit_code}</code><code>{note}</code>
+            <span class="char-count"><b id="agentCount">0</b> 字符</span>
+          </div>
+          <textarea id="agentSystem" class="prompt-area mono" rows="12" spellcheck="false" placeholder="你是运行在用户 zsh 终端里的任务执行代理…"></textarea>
+        </div>
+
+        <div class="panel manga-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">命令生成模板 <small>cmd_system</small></h2>
+              <p class="panel-desc">低层 <code>oc-nl query --mode cmd</code> 与 Web 测试台使用的单步命令生成模板。</p>
+            </div>
+            <button class="ink-btn ink-btn-ghost" id="cmdResetBtn" type="button">恢复默认</button>
+          </div>
+          <div class="placeholder-chips">
+            <span class="ph-label">可用占位符</span>
+            <code>{cwd}</code><code>{request}</code>
+            <span class="char-count"><b id="cmdCount">0</b> 字符</span>
+          </div>
+          <textarea id="cmdSystem" class="prompt-area mono" rows="10" spellcheck="false" placeholder="你是一个 shell 命令助手…"></textarea>
+        </div>
+
+        <div class="panel manga-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">报错修复模板 <small>fix_system</small></h2>
+              <p class="panel-desc">低层 <code>oc-nl query --mode fix</code> 与 Web 测试台使用的单步修复模板（终端里的 <code>fix</code> 命令走多步代理 <code>agent --mode fix</code>）。</p>
+            </div>
+            <button class="ink-btn ink-btn-ghost" id="fixResetBtn" type="button">恢复默认</button>
+          </div>
+          <div class="placeholder-chips">
+            <span class="ph-label">可用占位符</span>
+            <code>{cwd}</code><code>{cmd}</code><code>{exit_code}</code><code>{note}</code>
+            <span class="char-count"><b id="fixCount">0</b> 字符</span>
+          </div>
+          <textarea id="fixSystem" class="prompt-area mono" rows="10" spellcheck="false" placeholder="上一条命令执行失败…"></textarea>
+        </div>
+      </section>
+
+      <!-- 4. Triggers -->
+      <section class="tab-panel" id="panel-triggers" data-panel="triggers">
+        <div class="section-cap"><span class="cap-tag">04 / TRIGGERS</span><span>触发规则</span></div>
+        <div class="two-col">
+          <div class="panel manga-panel">
+            <div class="panel-head">
+              <h2 class="panel-title">拦截条件</h2>
+            </div>
+            <label class="switch-row" for="trigChinese">
+              <span>
+                <strong>拦截中文输入</strong>
+                <small>输入中只要包含中文字符，就视为自然语言描述</small>
+              </span>
+              <span class="switch">
+                <input type="checkbox" id="trigChinese">
+                <span class="switch-track"></span>
+              </span>
+            </label>
+            <div class="slider-row">
+              <div class="slider-head">
+                <strong>英文最少词数</strong>
+                <span class="num-badge"><b id="englishWordsVal">3</b> 词</span>
+              </div>
+              <input type="range" id="englishWordsRange" min="1" max="8" step="1" value="3">
+              <div class="range-scale"><span>1</span><span>4</span><span>8</span></div>
+              <p class="hint-text">纯英文输入达到该词数也会被拦截并请求模型。</p>
+            </div>
+          </div>
+
+          <div class="panel manga-panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">忽略前缀 <small>ignore_prefixes</small></h2>
+                <p class="panel-desc">以这些前缀开头的输入直接放行，交给 shell 自己执行。</p>
+              </div>
+              <button class="ink-btn ink-btn-ghost" id="prefixResetBtn" type="button">恢复默认</button>
+            </div>
+            <div class="prefix-chips" id="prefixList"></div>
+            <div class="prefix-add">
+              <input type="text" id="prefixInput" class="mono" spellcheck="false" placeholder="新增前缀，例如 git 或 空格保留" autocomplete="off">
+              <button class="ink-btn ink-btn-ink compact" id="prefixAddBtn" type="button">添加前缀</button>
+            </div>
+            <p class="hint-text">尾部空格会原样保留（如 <code>sudo </code>），别担心，墨丸不会帮你吃掉。</p>
+          </div>
+        </div>
+
+        <div class="panel manga-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">规则试跑 <small>Live check</small></h2>
+              <p class="panel-desc">用当前（未保存也可）的触发规则预演：这条自然语言输入会不会交给 oc-nl 代理处理？</p>
+            </div>
+            <span class="ink-pill">POST /api/triggers/check</span>
+          </div>
+          <div class="trigger-test">
+            <div class="trigger-input-row">
+              <input type="text" id="triggerTestInput" placeholder="输入一句测试文本，例如：帮我看看当前目录有多大" autocomplete="off">
+              <button class="ink-btn ink-btn-gold" id="triggerTestBtn" type="button">试跑</button>
+            </div>
+            <div class="verdict idle" id="triggerVerdict">
+              <span class="verdict-badge">等待输入</span>
+              <span class="verdict-reason">输入后将自动判断；也可以点击「试跑」。</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Playground -->
+      <section class="tab-panel" id="panel-playground" data-panel="playground">
+        <div class="section-cap"><span class="cap-tag">05 / PLAYGROUND</span><span>测试台</span></div>
+        <div class="panel manga-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">低层预览与修复</h2>
+              <p class="panel-desc">测试台调用 <code>/api/test</code>（单步 query 模板，只返回建议命令，不执行）。终端里的自然语言默认由多步代理直接执行；这里可用来调试 <code>cmd_system</code> / <code>fix_system</code> 模板与模型链路，结果会记录日志，不改动 shell 历史。</p>
+            </div>
+            <div class="seg-switch" role="tablist" aria-label="测试模式">
+              <button class="seg-btn active" data-mode="cmd" type="button">命令预览 <small>cmd</small></button>
+              <button class="seg-btn" data-mode="fix" type="button">修复建议 <small>fix</small></button>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field span-2" id="pgCmdFields">
+              <label class="field-label" for="pgPrompt">自然语言描述</label>
+              <textarea id="pgPrompt" rows="3" placeholder="例如：统计当前目录下所有 .rs 文件的行数并按大小排序"></textarea>
+            </div>
+            <div class="pg-fix-group hidden span-2" id="pgFixFields">
+              <label class="field">
+                <span>上一条命令</span>
+                <input type="text" id="pgFixCmd" class="mono" spellcheck="false" placeholder="cargo build --release">
+              </label>
+              <div class="fix-pair">
+                <label class="field">
+                  <span>退出码</span>
+                  <input type="number" id="pgFixExit" class="mono" value="127" step="1">
+                </label>
+                <label class="field grow">
+                  <span>补充说明</span>
+                  <input type="text" id="pgFixNote" placeholder="例如：提示找不到命令 cargo">
+                </label>
+              </div>
+            </div>
+            <label class="field span-2">
+              <span>工作目录 <code>cwd</code></span>
+              <input type="text" id="pgCwd" class="mono" value="/root" spellcheck="false" placeholder="/root">
+            </label>
+            <div class="field span-2 pg-actions">
+              <button class="ink-btn ink-btn-crimson" id="pgRunBtn" type="button">
+                <span class="spinner hidden" id="pgSpinner" aria-hidden="true"></span>
+                <span id="pgRunLabel">运行测试</span>
+              </button>
+              <span class="hint-text">提示：测试台只返回建议命令，不会执行；真实终端任务请直接输入自然语言。</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel manga-panel" id="pgResultPanel">
+          <div class="panel-head">
+            <h2 class="panel-title">测试结果 <small>Result</small></h2>
+            <span class="ink-pill" id="pgResultMeta">尚未运行</span>
+          </div>
+          <div id="pgResult">
+            <div class="empty-note">点击「运行测试」后，生成的建议命令或修复结果会显示在这里。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Logs -->
+      <section class="tab-panel" id="panel-logs" data-panel="logs">
+        <div class="section-cap"><span class="cap-tag">06 / LOGS</span><span>调用日志</span></div>
+        <div class="stat-grid stat-grid-4">
+          <div class="stat-card manga-panel">
+            <span class="stat-label">总请求 <em>TOTAL</em></span>
+            <strong class="stat-value" id="logStatTotal">0</strong>
+          </div>
+          <div class="stat-card manga-panel">
+            <span class="stat-label">成功 <em>OK</em></span>
+            <strong class="stat-value ok" id="logStatOk">0</strong>
+          </div>
+          <div class="stat-card manga-panel">
+            <span class="stat-label">失败 <em>FAIL</em></span>
+            <strong class="stat-value fail" id="logStatFail">0</strong>
+          </div>
+          <div class="stat-card manga-panel">
+            <span class="stat-label">平均延迟 <em>AVG</em></span>
+            <strong class="stat-value" id="logStatLatency">—</strong>
+          </div>
+        </div>
+
+        <div class="panel manga-panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">按模型统计 <small>By model</small></h2>
+              <p class="panel-desc">每个模型被请求的次数与成功次数。</p>
+            </div>
+            <div class="btn-row">
+              <button class="ink-btn ink-btn-paper compact" id="refreshLogsBtn" type="button">刷新</button>
+              <button class="ink-btn ink-btn-crimson compact" id="clearLogsBtn" type="button">清空日志</button>
+            </div>
+          </div>
+          <div class="model-bars" id="modelBars">
+            <div class="empty-note">暂无统计数据。</div>
+          </div>
+        </div>
+
+        <div class="panel manga-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">最近记录 <small>Recent entries</small></h2>
+            <span class="ink-pill" id="logRecentCount">0 条</span>
+          </div>
+          <div class="log-list" id="logRows">
+            <div class="empty-note">还没有日志。去测试台跑一次试试吧。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. About -->
+      <section class="tab-panel" id="panel-about" data-panel="about">
+        <div class="section-cap"><span class="cap-tag">07 / ABOUT</span><span>关于与备份</span></div>
+        <div class="two-col">
+          <div class="panel manga-panel about-card">
+            <div class="tape tape-top" aria-hidden="true"></div>
+            <h2 class="panel-title">oc-nl · 墨线终端任务手账</h2>
+            <p class="panel-desc">让自然语言直接在终端里完成任务：免费模型自动多步执行命令、读取真实输出；同一终端保留会话记忆与 cwd；高风险命令先确认。无账号、无云端配置、无遥测。</p>
+            <dl class="kv-list">
+              <div><dt>版本</dt><dd id="aboutVersion">—</dd></div>
+              <div><dt>二进制</dt><dd id="aboutBinary" class="mono">—</dd></div>
+              <div><dt>配置文件</dt><dd id="aboutPath" class="mono">—</dd></div>
+              <div><dt>仓库</dt><dd class="mono">github.com/13055751/oc-nl</dd></div>
+              <div><dt>模型来源</dt><dd id="aboutModelSource">—</dd></div>
+            </dl>
+          </div>
+
+          <div class="panel manga-panel">
+            <div class="panel-head">
+              <h2 class="panel-title">配置备份 <small>Backup</small></h2>
+            </div>
+            <p class="panel-desc">导出的 JSON 可直接再次导入；导入后会立即通过 <code>PUT /api/config</code> 写入并校验。</p>
+            <div class="btn-row wrap">
+              <button class="ink-btn ink-btn-gold" id="exportBtn" type="button">导出配置</button>
+              <button class="ink-btn ink-btn-paper" id="importBtn" type="button">导入配置</button>
+              <input type="file" id="importFile" accept="application/json,.json" hidden>
+            </div>
+            <hr class="ink-rule">
+            <div class="danger-zone">
+              <div>
+                <strong>重置全部配置</strong>
+                <p class="hint-text">恢复到内置默认值，当前未保存的修改与已保存的自定义都会丢失（日志保留）。</p>
+              </div>
+              <button class="ink-btn ink-btn-crimson compact" id="resetAllBtn" type="button">重置全部</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel manga-panel">
+          <div class="panel-head">
+            <h2 class="panel-title">终端用法速查 <small>Cheatsheet</small></h2>
+          </div>
+          <div class="cmd-grid">
+            <div class="cmd-item"><code>查看占用 8080 端口的进程</code><span>直接输入自然语言，多步执行直到完成</span></div>
+            <div class="cmd-item"><code>oc-nl setup</code><span>首次配置向导（OOBE TUI）</span></div>
+            <div class="cmd-item"><code>oc-nl web</code><span>启动本配置台（默认自动打开浏览器）</span></div>
+            <div class="cmd-item"><code>oc-nl on</code><span>开启自然语言代理</span></div>
+            <div class="cmd-item"><code>oc-nl off</code><span>临时关闭自然语言代理</span></div>
+            <div class="cmd-item"><code>oc-nl status</code><span>查看当前开关、模型与配置路径</span></div>
+            <div class="cmd-item"><code>oc-nl agent "把日志按日期归档"</code><span>不开插件也能直接多步执行任务</span></div>
+            <div class="cmd-item"><code>fix 提示找不到命令</code><span>直接在当前终端排查并修复上一条失败命令</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

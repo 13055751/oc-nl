@@ -1,0 +1,33 @@
+[package]
+name = "oc-nl"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "oc-nl — OpenCode-powered terminal task agent for zsh (Rust core, OMZ plugin, OOBE TUI, web config console)"
+license = "MIT"
+repository = "https://github.com/13055751/oc-nl"
+
+[[bin]]
+name = "oc-nl"
+path = "src/main.rs"
+
+[dependencies]
+opencode-ai = { version = "=0.1.1", features = ["opencode"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "time", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+crossterm = "0.28"
+unicode-width = "0.2"
+tiny_http = "0.12"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
