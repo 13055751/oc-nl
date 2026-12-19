@@ -1,9 +1,9 @@
 use crate::config::Config;
-use opencode_ai::providers::opencode::OpenCode;
-use opencode_ai::{AiError, AiErrorReason, Client, ReasoningEffort, Request};
+use crate::o2a;
+use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use std::future::IntoFuture;
+use serde_json::{json, Value};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -48,17 +48,25 @@ pub fn build_runtime() -> tokio::runtime::Runtime {
         .expect("failed to build tokio runtime")
 }
 
-fn parse_effort(raw: &str) -> Option<ReasoningEffort> {
+fn ensure_tls_provider() {
+    static INIT: OnceLock<()> = OnceLock::new();
+    INIT.get_or_init(|| {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+}
+
+fn build_http_client(timeout_secs: u64) -> Result<reqwest::Client, String> {
+    ensure_tls_provider();
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(timeout_secs))
+        .build()
+        .map_err(|e| format!("初始化 HTTP 客户端失败：{}", e))
+}
+
+fn normalize_effort(raw: &str) -> Option<String> {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "" => None,
-        "none" => Some(ReasoningEffort::None),
-        "minimal" => Some(ReasoningEffort::Minimal),
-        "low" => Some(ReasoningEffort::Low),
-        "medium" => Some(ReasoningEffort::Medium),
-        "high" => Some(ReasoningEffort::High),
-        "xhigh" => Some(ReasoningEffort::XHigh),
-        "max" => Some(ReasoningEffort::Max),
-        other => Some(ReasoningEffort::Other(other.to_string())),
+        "" | "none" | "auto" => None,
+        other => Some(other.to_string()),
     }
 }
 
@@ -163,13 +171,11 @@ pub fn extract_json_object(raw_text: &str) -> Option<Value> {
             return Some(v);
         }
     }
-    // Lines wrapped in ```json fences or with prose around the JSON.
     for candidate in balanced_json_objects(trimmed) {
         if candidate.is_object() {
             return Some(candidate);
         }
     }
-    // Try fenced blocks explicitly.
     let mut in_fence = false;
     let mut buf = String::new();
     for line in trimmed.lines() {
@@ -216,7 +222,6 @@ pub fn clean_single_line(text: &str) -> String {
             t = rest.trim();
         }
         if !t.is_empty() {
-            // Keep only the first physical line.
             let first = t.lines().next().unwrap_or(t);
             return first.trim().to_string();
         }
@@ -224,37 +229,167 @@ pub fn clean_single_line(text: &str) -> String {
     String::new()
 }
 
-fn describe_ai_error(err: &AiError) -> String {
-    let retry = err
-        .retry_after()
-        .map(|d| format!("，约 {} 秒后可重试", d.as_secs().max(1)))
+fn extract_error_detail(body: &str) -> String {
+    if let Ok(v) = serde_json::from_str::<Value>(body) {
+        if let Some(msg) = v
+            .get("error")
+            .and_then(|e| e.get("message"))
+            .and_then(|m| m.as_str())
+        {
+            return msg.trim().to_string();
+        }
+        if let Some(msg) = v.get("message").and_then(|m| m.as_str()) {
+            return msg.trim().to_string();
+        }
+    }
+    body.trim().chars().take(200).collect()
+}
+
+fn describe_http_error(status: u16, retry_after: Option<&str>, body: &str) -> String {
+    let detail = extract_error_detail(body);
+    let retry = retry_after
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .map(|s| format!("，约 {} 秒后可重试", s.max(1)))
         .unwrap_or_default();
-    match err.reason() {
-        AiErrorReason::RateLimit { .. } => format!("免费模型触发限流（429）{}", retry),
-        AiErrorReason::QuotaExceeded { .. } => format!("免费额度已用完{}", retry),
-        AiErrorReason::Authentication => "API Key 无效或未授权".to_string(),
-        AiErrorReason::ContextOverflow => "输入超出模型上下文长度".to_string(),
-        AiErrorReason::PayloadTooLarge => "请求体超出大小限制".to_string(),
-        AiErrorReason::ContentFilter => "内容被安全策略拦截".to_string(),
-        AiErrorReason::InvalidRequest { parameter } => match parameter {
-            Some(p) => {
-                if p.starts_with("model") || p == "model" {
-                    format!("模型不可用：{}", err.message().trim())
-                } else {
-                    format!("请求参数无效（{}）：{}", p, err.message().trim())
-                }
-            }
-            None => format!("请求无效：{}", err.message().trim()),
-        },
-        _ => {
-            let msg = err.message().trim();
-            if msg.is_empty() {
-                "模型调用失败".to_string()
+    match status {
+        401 => "API Key 无效或未授权（401）".to_string(),
+        403 => {
+            if detail.is_empty() {
+                "请求被上游拒绝（403）".to_string()
             } else {
-                format!("模型调用失败：{}", msg)
+                format!("请求被上游拒绝（403）：{}", detail)
+            }
+        }
+        429 => {
+            if detail.is_empty() {
+                format!("免费模型触发限流（429）{}", retry)
+            } else {
+                format!("免费模型触发限流（429）{}：{}", retry, detail)
+            }
+        }
+        400 => {
+            if detail.is_empty() {
+                "请求参数无效（400）".to_string()
+            } else {
+                format!("请求参数无效（400）：{}", detail)
+            }
+        }
+        413 => "请求体超出大小限制（413）".to_string(),
+        _ => {
+            if detail.is_empty() {
+                format!("模型调用失败（HTTP {}）", status)
+            } else {
+                format!("模型调用失败（HTTP {}）：{}", status, detail)
             }
         }
     }
+}
+
+fn extract_chat_text(v: &Value) -> String {
+    let msg = match v
+        .get("choices")
+        .and_then(|c| c.as_array())
+        .and_then(|arr| arr.first())
+        .and_then(|first| first.get("message"))
+    {
+        Some(m) => m,
+        None => return String::new(),
+    };
+
+    if let Some(s) = msg.get("content").and_then(|c| c.as_str()) {
+        return s.to_string();
+    }
+    if let Some(parts) = msg.get("content").and_then(|c| c.as_array()) {
+        let mut out = String::new();
+        for p in parts {
+            if let Some(t) = p.get("text").and_then(|x| x.as_str()) {
+                out.push_str(t);
+            }
+        }
+        return out;
+    }
+    String::new()
+}
+
+async fn send_chat_completion(
+    client: &reqwest::Client,
+    eff: &Config,
+    model_id: &str,
+    prompt: &str,
+    max_tokens: u64,
+    effort: Option<&str>,
+) -> Result<String, String> {
+    let url = o2a::chat_completions_url(&eff.model.base_url);
+    let is_free_lane = o2a::is_opencode_free_lane(&eff.model.base_url);
+    let (headers, body) = if is_free_lane {
+        let h = o2a::build_opencode_headers(&eff.model.api_key);
+        let b = o2a::build_opencode_chat_body(model_id, prompt, max_tokens, effort);
+        (h, b)
+    } else {
+        let mut h = HeaderMap::new();
+        h.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        let key = eff.model.api_key.trim();
+        if !key.is_empty() {
+            if let Ok(v) = HeaderValue::from_str(&format!("Bearer {}", key)) {
+                h.insert(AUTHORIZATION, v);
+            }
+        }
+        let mut b = json!({
+            "model": model_id,
+            "messages": [{ "role": "user", "content": prompt }],
+            "temperature": 0.0,
+            "max_tokens": max_tokens
+        });
+        if let Some(e) = effort {
+            if let Some(obj) = b.as_object_mut() {
+                obj.insert("reasoning_effort".to_string(), Value::String(e.to_string()));
+            }
+        }
+        (h, b)
+    };
+
+    let mut req = client
+        .post(&url)
+        .headers(headers)
+        .json(&body)
+        .build()
+        .map_err(|e| format!("构造请求失败：{}", e))?;
+    if is_free_lane {
+        req.headers_mut().remove(reqwest::header::ACCEPT);
+    }
+    let resp = client
+        .execute(req)
+        .await
+        .map_err(|e| {
+            if e.is_timeout() {
+                format!("请求超时（{}s）", eff.model.timeout_secs.clamp(3, 300))
+            } else {
+                format!("网络请求失败：{}", e)
+            }
+        })?;
+
+    let status = resp.status().as_u16();
+    let retry_after = resp
+        .headers()
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string());
+    let text_body = resp
+        .text()
+        .await
+        .map_err(|e| format!("读取响应失败：{}", e))?;
+
+    if !(200..300).contains(&status) {
+        return Err(describe_http_error(
+            status,
+            retry_after.as_deref(),
+            &text_body,
+        ));
+    }
+
+    let parsed: Value = serde_json::from_str(&text_body)
+        .map_err(|e| format!("解析响应 JSON 失败：{}", e))?;
+    Ok(extract_chat_text(&parsed))
 }
 
 fn parse_model_output(
@@ -281,7 +416,11 @@ fn parse_model_output(
     }
     if mode == "cmd" {
         let line = clean_single_line(text);
-        if !line.is_empty() && line.chars().count() <= 400 && !line.contains("抱歉") && !line.contains("无法") {
+        if !line.is_empty()
+            && line.chars().count() <= 400
+            && !line.contains("抱歉")
+            && !line.contains("无法")
+        {
             return Ok((line, None));
         }
     }
@@ -324,8 +463,20 @@ pub async fn generate_text(
         };
     }
     let timeout_secs = eff.model.timeout_secs.clamp(3, 300);
-    let client = Client::default_http();
-    let effort = parse_effort(&eff.model.effort);
+    let client = match build_http_client(timeout_secs) {
+        Ok(c) => c,
+        Err(e) => {
+            return TextResult {
+                ok: false,
+                text: None,
+                error: Some(e),
+                model: chain.first().cloned().unwrap_or_default(),
+                latency_ms: 0,
+                attempts: Vec::new(),
+            };
+        }
+    };
+    let effort = normalize_effort(&eff.model.effort);
     let mut attempts: Vec<Attempt> = Vec::new();
     let mut last_error = String::from("未尝试任何模型");
     let mut last_model = chain.first().cloned().unwrap_or_default();
@@ -333,18 +484,16 @@ pub async fn generate_text(
     for model_id in &chain {
         last_model = model_id.clone();
         let attempt_started = Instant::now();
-        let provider = OpenCode::from_env()
-            .api_key(eff.model.api_key.clone())
-            .base_url(eff.model.base_url.clone());
-        let mut request = Request::prompt(provider.chat(model_id.as_str()), prompt.to_string())
-            .max_tokens(max_tokens)
-            .temperature(0.0);
-        if let Some(e) = effort.clone() {
-            request = request.reasoning_effort(e);
-        }
         let result = tokio::time::timeout(
             Duration::from_secs(timeout_secs),
-            client.generate(request).into_future(),
+            send_chat_completion(
+                &client,
+                &eff,
+                model_id,
+                prompt,
+                max_tokens,
+                effort.as_deref(),
+            ),
         )
         .await;
         match result {
@@ -360,9 +509,8 @@ pub async fn generate_text(
                 last_error = msg;
                 break;
             }
-            Ok(Err(err)) => {
+            Ok(Err(msg)) => {
                 let elapsed = attempt_started.elapsed().as_millis() as u64;
-                let msg = describe_ai_error(&err);
                 attempts.push(Attempt {
                     model: model_id.clone(),
                     ok: false,
@@ -372,9 +520,8 @@ pub async fn generate_text(
                 last_error = msg;
                 continue;
             }
-            Ok(Ok(response)) => {
+            Ok(Ok(text)) => {
                 let elapsed = attempt_started.elapsed().as_millis() as u64;
-                let text = response.message.text();
                 if text.trim().is_empty() {
                     let msg = "模型返回了空内容".to_string();
                     attempts.push(Attempt {
@@ -458,8 +605,22 @@ pub async fn query(
     };
     let prompt = render_template(template, input);
     let timeout_secs = eff.model.timeout_secs.clamp(3, 300);
-    let client = Client::default_http();
-    let effort = parse_effort(&eff.model.effort);
+    let client = match build_http_client(timeout_secs) {
+        Ok(c) => c,
+        Err(e) => {
+            return QueryResult {
+                ok: false,
+                command: None,
+                reason: None,
+                error: Some(e),
+                model: chain.first().cloned().unwrap_or_default(),
+                latency_ms: 0,
+                attempts: Vec::new(),
+                raw: None,
+            };
+        }
+    };
+    let effort = normalize_effort(&eff.model.effort);
 
     let mut attempts: Vec<Attempt> = Vec::new();
     let mut last_error = String::from("未尝试任何模型");
@@ -469,18 +630,16 @@ pub async fn query(
     for model_id in &chain {
         last_model = model_id.clone();
         let attempt_started = Instant::now();
-        let provider = OpenCode::from_env()
-            .api_key(eff.model.api_key.clone())
-            .base_url(eff.model.base_url.clone());
-        let mut request = Request::prompt(provider.chat(model_id.as_str()), prompt.clone())
-            .max_tokens(1024)
-            .temperature(0.0);
-        if let Some(e) = effort.clone() {
-            request = request.reasoning_effort(e);
-        }
         let result = tokio::time::timeout(
             Duration::from_secs(timeout_secs),
-            client.generate(request).into_future(),
+            send_chat_completion(
+                &client,
+                &eff,
+                model_id,
+                &prompt,
+                1024,
+                effort.as_deref(),
+            ),
         )
         .await;
 
@@ -495,12 +654,10 @@ pub async fn query(
                     error: Some(msg.clone()),
                 });
                 last_error = msg;
-                // Do not fan out timeouts across every fallback model.
                 break;
             }
-            Ok(Err(err)) => {
+            Ok(Err(msg)) => {
                 let elapsed = attempt_started.elapsed().as_millis() as u64;
-                let msg = describe_ai_error(&err);
                 attempts.push(Attempt {
                     model: model_id.clone(),
                     ok: false,
@@ -510,9 +667,8 @@ pub async fn query(
                 last_error = msg;
                 continue;
             }
-            Ok(Ok(response)) => {
+            Ok(Ok(text)) => {
                 let elapsed = attempt_started.elapsed().as_millis() as u64;
-                let text = response.message.text();
                 let raw_preview: String = text.chars().take(600).collect();
                 match parse_model_output(mode, &text) {
                     Ok((command, reason)) => {
@@ -587,19 +743,28 @@ pub async fn ping(cfg: &Config, model_override: Option<&str>) -> PingResult {
     };
     let timeout_secs = eff.model.timeout_secs.clamp(3, 300);
     let started = Instant::now();
-    let client = Client::default_http();
-    let provider = OpenCode::from_env()
-        .api_key(eff.model.api_key.clone())
-        .base_url(eff.model.base_url.clone());
-    let mut request = Request::prompt(provider.chat(model_id.as_str()), "只回复 OK 两个字母，不要解释。")
-        .max_tokens(32)
-        .temperature(0.0);
-    if let Some(e) = parse_effort(&eff.model.effort) {
-        request = request.reasoning_effort(e);
-    }
+    let client = match build_http_client(timeout_secs) {
+        Ok(c) => c,
+        Err(e) => {
+            return PingResult {
+                ok: false,
+                model: model_id,
+                latency_ms: 0,
+                error: Some(e),
+            };
+        }
+    };
+    let effort = normalize_effort(&eff.model.effort);
     let result = tokio::time::timeout(
         Duration::from_secs(timeout_secs),
-        client.generate(request).into_future(),
+        send_chat_completion(
+            &client,
+            &eff,
+            &model_id,
+            "只回复 OK 两个字母，不要解释。",
+            256,
+            effort.as_deref(),
+        ),
     )
     .await;
     let latency_ms = started.elapsed().as_millis() as u64;
@@ -610,11 +775,11 @@ pub async fn ping(cfg: &Config, model_override: Option<&str>) -> PingResult {
             latency_ms,
             error: Some(format!("请求超时（{}s）", timeout_secs)),
         },
-        Ok(Err(err)) => PingResult {
+        Ok(Err(msg)) => PingResult {
             ok: false,
             model: model_id,
             latency_ms,
-            error: Some(describe_ai_error(&err)),
+            error: Some(msg),
         },
         Ok(Ok(_)) => PingResult {
             ok: true,

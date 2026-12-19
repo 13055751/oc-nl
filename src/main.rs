@@ -3,6 +3,7 @@ mod config;
 mod engine;
 mod logs;
 mod models;
+mod o2a;
 mod triggers;
 mod tui;
 mod web;

@@ -12,7 +12,8 @@ name = "oc-nl"
 path = "src/main.rs"
 
 [dependencies]
-opencode-ai = { version = "=0.1.1", features = ["opencode"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "http2", "rustls-no-provider", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "time", "macros"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

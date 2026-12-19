@@ -17,14 +17,15 @@ fn default_fallback() -> Vec<String> {
     vec![
         "big-pickle".to_string(),
         "mimo-v2.6-flash-free".to_string(),
-        "flint-v1.1-free".to_string(),
+        "flint-40b-free".to_string(),
+        "glm-5.3-flash-free".to_string(),
     ]
 }
 fn default_effort() -> String {
-    "low".to_string()
+    String::new()
 }
 fn default_timeout() -> u64 {
-    45
+    60
 }
 fn default_true() -> bool {
     true
@@ -286,12 +287,12 @@ pub fn env_any(keys: &[&str]) -> Option<String> {
     None
 }
 
-/// Parse timeout like "45", "45s", "45.5s" into clamped seconds (3..=120), legacy default 20.
+/// Parse timeout like "60", "60s", "60.5s" into clamped seconds (3..=300).
 fn parse_timeout(raw: &str) -> Option<u64> {
     let t = raw.trim().to_ascii_lowercase();
     let t = t.strip_suffix('s').unwrap_or(&t);
     let v: f64 = t.parse().ok()?;
-    Some(v.round().clamp(3.0, 120.0) as u64)
+    Some(v.round().clamp(3.0, 300.0) as u64)
 }
 
 pub fn config_path() -> PathBuf {
