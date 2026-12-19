@@ -8,6 +8,7 @@ pub enum ColorMode {
     TrueColor,
     Ansi256,
     Basic,
+    Mono,
 }
 
 impl ColorMode {
@@ -16,6 +17,7 @@ impl ColorMode {
             ColorMode::TrueColor => "真彩 24-bit",
             ColorMode::Ansi256 => "256 色",
             ColorMode::Basic => "基础色",
+            ColorMode::Mono => "无色",
         }
     }
 }
@@ -25,6 +27,7 @@ pub enum Col {
     Rgb(u8, u8, u8),
     Idx(u8),
     Basic(u8),
+    None,
 }
 
 #[derive(Clone, Copy)]
@@ -54,12 +57,13 @@ pub fn detect_color_mode() -> ColorMode {
         match v.trim().to_ascii_lowercase().as_str() {
             "truecolor" | "true" | "24bit" | "rgb" => return ColorMode::TrueColor,
             "256" | "ansi256" => return ColorMode::Ansi256,
-            "basic" | "16" | "mono" | "none" => return ColorMode::Basic,
+            "basic" | "16" => return ColorMode::Basic,
+            "mono" | "none" => return ColorMode::Mono,
             _ => {}
         }
     }
-    if std::env::var_os("NO_COLOR").is_some() || env_nonempty("TERM").as_deref() == Some("dumb") {
-        return ColorMode::Basic;
+    if env_nonempty("NO_COLOR").is_some() || env_nonempty("TERM").as_deref() == Some("dumb") {
+        return ColorMode::Mono;
     }
     let colorterm = env_nonempty("COLORTERM")
         .unwrap_or_default()
@@ -91,7 +95,7 @@ pub fn palette() -> Palette {
             alt: Col::Rgb(244, 236, 218),
             ink: Col::Rgb(24, 24, 27),
             muted: Col::Rgb(82, 82, 91),
-            crimson: Col::Rgb(220, 38, 38),
+            crimson: Col::Rgb(185, 28, 28),
             crimson_bg: Col::Rgb(254, 226, 226),
             green: Col::Rgb(21, 128, 61),
             green_bg: Col::Rgb(220, 252, 231),
@@ -124,13 +128,29 @@ pub fn palette() -> Palette {
             ink: Col::Basic(30),
             muted: Col::Basic(90),
             crimson: Col::Basic(31),
-            crimson_bg: Col::Basic(47),
+            crimson_bg: Col::Basic(37),
             green: Col::Basic(32),
-            green_bg: Col::Basic(42),
+            green_bg: Col::Basic(32),
             gold: Col::Basic(33),
             amber: Col::Basic(33),
-            amber_bg: Col::Basic(47),
+            amber_bg: Col::Basic(37),
             sky: Col::Basic(36),
+            mode,
+        },
+        ColorMode::Mono => Palette {
+            paper: Col::None,
+            card: Col::None,
+            alt: Col::None,
+            ink: Col::None,
+            muted: Col::None,
+            crimson: Col::None,
+            crimson_bg: Col::None,
+            green: Col::None,
+            green_bg: Col::None,
+            gold: Col::None,
+            amber: Col::None,
+            amber_bg: Col::None,
+            sky: Col::None,
             mode,
         },
     }
@@ -246,6 +266,7 @@ fn push_color(out: &mut String, c: Col, bg: bool) {
             out.push(';');
             out.push_str(&(code as u16 + if bg { 10 } else { 0 }).to_string());
         }
+        Col::None => {}
     }
 }
 

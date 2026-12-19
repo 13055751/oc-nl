@@ -3,18 +3,45 @@
 # Usage: bash install.sh   or   curl -fsSL .../install.sh | bash
 set -euo pipefail
 
-# ---------- Colors & output helpers ----------
+# ---------- Colors & output helpers (separate stdout/stderr TTY gates, NO_COLOR compliant) ----------
+C_RESET=""; C_BOLD=""; C_DIM=""; C_BRAND=""; C_GREEN=""; C_YELLOW=""; C_BLUE=""; C_RED=""
 if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-dumb}" != "dumb" ]]; then
-  C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'
-  C_RED=$'\033[31m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'; C_CYAN=$'\033[36m'
-else
-  C_RESET=""; C_BOLD=""; C_RED=""; C_GREEN=""; C_YELLOW=""; C_CYAN=""
+  C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_DIM=$'\033[2m'
+  case "${COLORTERM:-}" in
+    truecolor|24bit)
+      C_BRAND=$'\033[38;2;185;28;28m'
+      C_RED=$'\033[38;2;185;28;28m'
+      C_GREEN=$'\033[38;2;22;163;74m'
+      C_YELLOW=$'\033[38;2;217;119;6m'
+      C_BLUE=$'\033[38;2;37;99;235m'
+      ;;
+    *)
+      C_BRAND=$'\033[31m'; C_RED=$'\033[31m'; C_GREEN=$'\033[32m'
+      C_YELLOW=$'\033[33m'; C_BLUE=$'\033[34m'
+      ;;
+  esac
 fi
 
-ok()   { printf '%s[ok]%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
-warn() { printf '%s[warn]%s %s\n' "$C_YELLOW" "$C_RESET" "$*" >&2; }
-info() { printf '%s[info]%s %s\n' "$C_CYAN" "$C_RESET" "$*"; }
-die()  { printf '%s[error]%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
+E_RESET=""; E_BOLD=""; E_DIM=""; E_RED=""; E_YELLOW=""
+if [[ -t 2 && -z "${NO_COLOR:-}" && "${TERM:-dumb}" != "dumb" ]]; then
+  E_RESET=$'\033[0m'; E_BOLD=$'\033[1m'; E_DIM=$'\033[2m'
+  case "${COLORTERM:-}" in
+    truecolor|24bit)
+      E_RED=$'\033[38;2;185;28;28m'
+      E_YELLOW=$'\033[38;2;217;119;6m'
+      ;;
+    *)
+      E_RED=$'\033[31m'; E_YELLOW=$'\033[33m'
+      ;;
+  esac
+fi
+
+ok()   { printf '%s│%s %s✓%s %s\n' "$C_DIM" "$C_RESET" "$C_GREEN" "$C_RESET" "$*"; }
+info() { printf '%s│%s %s·%s %s\n' "$C_DIM" "$C_RESET" "$C_BLUE" "$C_RESET" "$*"; }
+warn() { printf '%s│%s %s⚠%s %s\n' "$E_DIM" "$E_RESET" "$E_YELLOW" "$E_RESET" "$*" >&2; }
+die()  { printf '%s│%s %s✗%s %s\n' "$E_DIM" "$E_RESET" "$E_RED" "$E_RESET" "$*" >&2; exit 1; }
+
+printf '\n%s▌%s %soc-nl%s %s· 终端任务代理安装程序%s\n' "$C_BRAND" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
 
 # ---------- Configuration ----------
 REPO="${OC_NL_REPO:-13055751/oc-nl}"
@@ -143,7 +170,7 @@ case ":${PATH:-}:" in
   *)
     warn "安装目录不在 PATH 中: ${INSTALL_DIR}"
     info "请把下面这行加入 ~/.zshrc（或 ~/.bashrc）后重开终端："
-    printf '    export PATH="%s:$PATH"\n' "$INSTALL_DIR"
+    printf '%s│%s   export PATH="%s:$PATH"\n' "$C_DIM" "$C_RESET" "$INSTALL_DIR"
     ;;
 esac
 
@@ -297,15 +324,15 @@ fi
 
 # ---------- Done ----------
 printf '\n'
-printf '%s%s oc-nl 安装完成！%s\n' "$C_BOLD" "$C_GREEN" "$C_RESET"
-printf '  可执行文件 : %s\n' "$DEST"
+printf '%s▌%s %s%s✓ oc-nl 安装完成%s\n' "$C_BRAND" "$C_RESET" "$C_BOLD" "$C_GREEN" "$C_RESET"
+printf '%s│%s %s可执行文件%s  %s\n' "$C_DIM" "$C_RESET" "$C_DIM" "$C_RESET" "$DEST"
 if [[ -n "$PLUGIN_DEST" ]]; then
-  printf '  OMZ 插件   : %s\n' "$PLUGIN_DEST"
+  printf '%s│%s %sOMZ 插件  %s  %s\n' "$C_DIM" "$C_RESET" "$C_DIM" "$C_RESET" "$PLUGIN_DEST"
 fi
-printf '\n下一步：\n'
-printf '  1. exec zsh        # 重新加载 zsh（或打开一个新终端）\n'
-printf '  2. oc-nl setup     # 首次配置向导（若已完成可跳过）\n'
-printf '  3. oc-nl web       # 打开本地 Web 配置台\n'
-printf '\n直接输入一句自然语言试试；任务会直接在当前终端多步执行，高风险命令会先确认；命令失败后输入 fix 排错。\n'
-
-
+printf '%s│%s\n' "$C_DIM" "$C_RESET"
+printf '%s│%s %s下一步%s\n' "$C_DIM" "$C_RESET" "$C_BOLD" "$C_RESET"
+printf '%s│%s   1. %sexec zsh%s        %s# 重新加载 zsh（或打开新终端）%s\n' "$C_DIM" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
+printf '%s│%s   2. %soc-nl setup%s     %s# 首次配置向导（已完成可跳过）%s\n' "$C_DIM" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
+printf '%s│%s   3. %soc-nl web%s       %s# 打开本地 Web 配置台%s\n' "$C_DIM" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
+printf '%s│%s\n' "$C_DIM" "$C_RESET"
+printf '%s│%s %s直接输入一句自然语言试试；高风险命令会先确认；命令失败后输入 fix 排错。%s\n' "$C_DIM" "$C_RESET" "$C_DIM" "$C_RESET"

@@ -6,13 +6,17 @@
 
 use crate::config::{self, Config};
 use crate::engine;
+use crate::ui::{self, Ink};
+use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
+use crossterm::terminal::{disable_raw_mode, enable_raw_mode, is_raw_mode_enabled};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::fs;
 use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
+use std::sync::Once;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -299,47 +303,120 @@ fn preview_raw(t: &str) -> String {
     one.chars().take(180).collect()
 }
 
-// ---------- ANSI styling ----------
+// ---------- Thinking spinner & raw-mode TTY guard ----------
 
-#[derive(Clone, Copy)]
-struct Ink {
-    color: bool,
+struct Spinner {
+    stop: Arc<AtomicBool>,
+    handle: Option<thread::JoinHandle<()>>,
+    active: bool,
 }
 
-impl Ink {
-    fn detect() -> Self {
-        let color = io::stderr().is_terminal()
-            && std::env::var_os("NO_COLOR").is_none()
-            && std::env::var("TERM").map(|t| t != "dumb").unwrap_or(true);
-        Ink { color }
-    }
-    fn wrap(&self, code: &str, s: &str) -> String {
-        if self.color {
-            format!("\x1b[{}m{}\x1b[0m", code, s)
-        } else {
-            s.to_string()
+impl Spinner {
+    fn start(ink: Ink, label: String, enabled: bool) -> Self {
+        let active = enabled && io::stderr().is_terminal();
+        if !active {
+            return Self {
+                stop: Arc::new(AtomicBool::new(true)),
+                handle: None,
+                active: false,
+            };
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_flag = stop.clone();
+        let handle = thread::spawn(move || {
+            let frames: &[&str] = if ink.unicode {
+                &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+            } else {
+                &["-", "\\", "|", "/"]
+            };
+            let started = Instant::now();
+            let mut idx = 0usize;
+            for _ in 0..3 {
+                if stop_flag.load(Ordering::Relaxed) {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(40));
+            }
+            while !stop_flag.load(Ordering::Relaxed) {
+                let elapsed = ui::format_duration(started.elapsed().as_millis() as u64);
+                let frame = frames[idx % frames.len()];
+                let line = format!(
+                    "\r\x1b[2K{} {} {} {}",
+                    ink.info(frame),
+                    ink.muted(&label),
+                    ink.muted(ink.g_dot()),
+                    ink.muted(&elapsed)
+                );
+                let mut err = io::stderr().lock();
+                let _ = err.write_all(line.as_bytes());
+                let _ = err.flush();
+                drop(err);
+                idx = idx.wrapping_add(1);
+                thread::sleep(Duration::from_millis(80));
+            }
+        });
+        Self {
+            stop,
+            handle: Some(handle),
+            active: true,
         }
     }
-    fn bold(&self, s: &str) -> String {
-        self.wrap("1", s)
+
+    fn finish(mut self) {
+        self.cleanup();
     }
-    fn dim(&self, s: &str) -> String {
-        self.wrap("2", s)
+
+    fn cleanup(&mut self) {
+        if !self.active {
+            return;
+        }
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+        let mut err = io::stderr().lock();
+        let _ = err.write_all(b"\r\x1b[2K");
+        let _ = err.flush();
+        self.active = false;
     }
-    fn red(&self, s: &str) -> String {
-        self.wrap("1;31", s)
+}
+
+impl Drop for Spinner {
+    fn drop(&mut self) {
+        self.cleanup();
     }
-    fn green(&self, s: &str) -> String {
-        self.wrap("1;32", s)
+}
+
+static PANIC_HOOK_INIT: Once = Once::new();
+
+struct RawModeGuard {
+    active: bool,
+}
+
+impl RawModeGuard {
+    fn enter() -> io::Result<Self> {
+        PANIC_HOOK_INIT.call_once(|| {
+            let default_hook = std::panic::take_hook();
+            std::panic::set_hook(Box::new(move |info| {
+                let _ = disable_raw_mode();
+                let _ = io::stderr().write_all(b"\r\n");
+                default_hook(info);
+            }));
+        });
+        let already = is_raw_mode_enabled().unwrap_or(false);
+        if !already {
+            enable_raw_mode()?;
+        }
+        Ok(Self { active: !already })
     }
-    fn yellow(&self, s: &str) -> String {
-        self.wrap("1;33", s)
-    }
-    fn cyan(&self, s: &str) -> String {
-        self.wrap("1;36", s)
-    }
-    fn magenta(&self, s: &str) -> String {
-        self.wrap("1;35", s)
+}
+
+impl Drop for RawModeGuard {
+    fn drop(&mut self) {
+        if self.active {
+            let _ = disable_raw_mode();
+            self.active = false;
+        }
     }
 }
 
@@ -457,7 +534,49 @@ fn parse_confirm(line: &str) -> Confirm {
     }
 }
 
-fn confirm_on_tty(prompt: &str) -> Confirm {
+fn confirm_on_tty(prompt: &str, ink: &Ink) -> Confirm {
+    if io::stdin().is_terminal() && io::stderr().is_terminal() {
+        {
+            let mut err = io::stderr().lock();
+            let _ = write!(err, "{}", prompt);
+            let _ = err.flush();
+        }
+        if let Ok(_guard) = RawModeGuard::enter() {
+            let decision = loop {
+                match event::read() {
+                    Ok(Event::Key(key)) => {
+                        if key.kind != KeyEventKind::Press {
+                            continue;
+                        }
+                        match key.code {
+                            KeyCode::Char('y' | 'Y') => break Confirm::Once,
+                            KeyCode::Char('a' | 'A') => break Confirm::Always,
+                            KeyCode::Char('n' | 'N') | KeyCode::Esc | KeyCode::Enter => {
+                                break Confirm::Deny;
+                            }
+                            KeyCode::Char('c' | 'C' | 'd' | 'D')
+                                if key.modifiers.contains(KeyModifiers::CONTROL) =>
+                            {
+                                break Confirm::Deny;
+                            }
+                            _ => {}
+                        }
+                    }
+                    Ok(_) => continue,
+                    Err(_) => break Confirm::Deny,
+                }
+            };
+            drop(_guard);
+            let receipt = match decision {
+                Confirm::Once => ink.ok("执行一次"),
+                Confirm::Always => ink.warn("本次任务全放行"),
+                Confirm::Deny => ink.muted("已拒绝"),
+            };
+            eprintln!("{}", receipt);
+            return decision;
+        }
+    }
+
     #[cfg(unix)]
     {
         use std::fs::OpenOptions;
@@ -478,7 +597,7 @@ fn confirm_on_tty(prompt: &str) -> Confirm {
     }
     #[cfg(not(unix))]
     {
-        let _ = prompt;
+        let _ = (prompt, ink);
     }
     Confirm::Deny
 }
@@ -490,6 +609,7 @@ struct ExecResult {
     output: String,
     cwd: Option<PathBuf>,
     timed_out: bool,
+    needs_newline: bool,
 }
 
 fn stream_pipe<R: Read + Send + 'static>(
@@ -497,12 +617,14 @@ fn stream_pipe<R: Read + Send + 'static>(
     mut out: Box<dyn Write + Send>,
     buf: Arc<Mutex<Vec<u8>>>,
     cap: usize,
+    last_byte: Arc<AtomicU8>,
 ) {
     let mut chunk = [0u8; 4096];
     loop {
         match r.read(&mut chunk) {
             Ok(0) => break,
             Ok(n) => {
+                last_byte.store(chunk[n - 1], Ordering::Relaxed);
                 let _ = out.write_all(&chunk[..n]);
                 let _ = out.flush();
                 if let Ok(mut b) = buf.lock() {
@@ -573,6 +695,7 @@ fn execute_command(command: &str, cwd: &Path, stream: bool) -> ExecResult {
                     output: format!("无法启动 shell: {}", e2),
                     cwd: None,
                     timed_out: false,
+                    needs_newline: false,
                 }
             }
         },
@@ -582,6 +705,7 @@ fn execute_command(command: &str, cwd: &Path, stream: bool) -> ExecResult {
                 output: format!("无法启动 zsh: {}", e),
                 cwd: None,
                 timed_out: false,
+                needs_newline: false,
             }
         }
     };
@@ -591,23 +715,26 @@ fn execute_command(command: &str, cwd: &Path, stream: bool) -> ExecResult {
 
     let out_buf = Arc::new(Mutex::new(Vec::new()));
     let err_buf = Arc::new(Mutex::new(Vec::new()));
+    let last_byte = Arc::new(AtomicU8::new(0));
     let t_out = child.stdout.take().map(|p| {
         let b = out_buf.clone();
+        let lb = last_byte.clone();
         let sink: Box<dyn Write + Send> = if stream {
             Box::new(io::stdout())
         } else {
             Box::new(io::sink())
         };
-        thread::spawn(move || stream_pipe(p, sink, b, MAX_CAPTURE_BYTES))
+        thread::spawn(move || stream_pipe(p, sink, b, MAX_CAPTURE_BYTES, lb))
     });
     let t_err = child.stderr.take().map(|p| {
         let b = err_buf.clone();
+        let lb = last_byte.clone();
         let sink: Box<dyn Write + Send> = if stream {
             Box::new(io::stderr())
         } else {
             Box::new(io::sink())
         };
-        thread::spawn(move || stream_pipe(p, sink, b, MAX_CAPTURE_BYTES))
+        thread::spawn(move || stream_pipe(p, sink, b, MAX_CAPTURE_BYTES, lb))
     });
 
     let started = Instant::now();
@@ -698,11 +825,14 @@ fn execute_command(command: &str, cwd: &Path, stream: bool) -> ExecResult {
     } else {
         status.and_then(|s| s.code()).unwrap_or(-1)
     };
+    let lb = last_byte.load(Ordering::Relaxed);
+    let needs_newline = lb != 0 && lb != b'\n';
     ExecResult {
         exit_code,
         output: combined,
         cwd: new_cwd,
         timed_out,
+        needs_newline,
     }
 }
 
@@ -884,23 +1014,63 @@ fn confirm_danger(
     command: &str,
     reasons: &[&'static str],
     auto_approve: &mut bool,
+    stream: bool,
 ) -> Confirm {
     if *auto_approve {
-        eprintln!(
-            "{} 已按 --yes 授权高风险命令：{}",
-            ink.yellow("⚠"),
-            command
-        );
+        if stream {
+            eprintln!(
+                "{} {} {}",
+                ink.muted(ink.g_rail()),
+                ink.warn(ink.g_warn()),
+                ink.muted(&format!("已按 --yes 授权高风险命令: {}", command))
+            );
+        }
         return Confirm::Once;
     }
-    let reason_list = reasons.join("、");
-    let prompt = format!(
-        "\n{} {}\n  原因: {}\n  直接执行? [y] 执行 / [a] 本次任务后续高风险都执行 / [n] 拒绝（默认拒绝）: ",
-        ink.yellow("⚠ 高风险命令需要确认"),
-        command,
-        reason_list
-    );
-    let decision = confirm_on_tty(&prompt);
+    let tty_ink = Ink::tty();
+    let width = ui::term_width();
+    let title = format!("{} 高风险命令需要确认", tty_ink.g_warn());
+    let rule_len = width.saturating_sub(ui::display_width(&title) + 5).max(4);
+    let mut prompt = String::new();
+    prompt.push_str(&format!(
+        "\n{} {} {}\n",
+        tty_ink.warn(tty_ink.g_top()),
+        tty_ink.warn_bold(&title),
+        tty_ink.muted(&tty_ink.g_rule().repeat(rule_len))
+    ));
+    let cmd_lines = ui::wrap_width(command, width.saturating_sub(6));
+    for (i, line) in cmd_lines.iter().enumerate() {
+        let prefix = if i == 0 { "$ " } else { "  " };
+        prompt.push_str(&format!(
+            "{} {}{}\n",
+            tty_ink.warn(tty_ink.g_rail()),
+            tty_ink.muted(prefix),
+            tty_ink.bold(line)
+        ));
+    }
+    prompt.push_str(&format!(
+        "{} {}\n",
+        tty_ink.warn(tty_ink.g_rail()),
+        tty_ink.muted("风险原因:")
+    ));
+    for r in reasons {
+        prompt.push_str(&format!(
+            "{}   {} {}\n",
+            tty_ink.warn(tty_ink.g_rail()),
+            tty_ink.warn(tty_ink.g_bullet()),
+            r
+        ));
+    }
+    prompt.push_str(&format!(
+        "{} {} 执行一次 {} {} 本次全放行 {} {} 拒绝: ",
+        tty_ink.warn(tty_ink.g_bot()),
+        tty_ink.ok_bold("[y]"),
+        tty_ink.muted(tty_ink.g_dot()),
+        tty_ink.warn_bold("[a]"),
+        tty_ink.muted(tty_ink.g_dot()),
+        tty_ink.bold("[N]")
+    ));
+    let decision = confirm_on_tty(&prompt, &tty_ink);
     if matches!(decision, Confirm::Always) {
         *auto_approve = true;
     }
@@ -909,7 +1079,7 @@ fn confirm_danger(
 
 pub async fn run_agent(opts: AgentOptions) -> AgentOutcome {
     let started = Instant::now();
-    let ink = Ink::detect();
+    let ink = Ink::stderr();
     let cfg = config::load();
     let max_steps = if opts.max_steps == 0 {
         DEFAULT_MAX_STEPS
@@ -944,7 +1114,13 @@ pub async fn run_agent(opts: AgentOptions) -> AgentOutcome {
     for step in 1..=max_steps {
         steps_used = step;
         let prompt = build_agent_prompt(&cfg, &opts, &working_cwd, &session, &transcript);
+        let spinner = Spinner::start(
+            ink,
+            format!("思考中… 步骤 {}/{}", step, max_steps),
+            opts.stream,
+        );
         let generated = engine::generate_text(&cfg, &prompt, opts.model.as_deref(), 1536).await;
+        spinner.finish();
         if !generated.model.is_empty() {
             model = generated.model.clone();
         }
@@ -976,27 +1152,68 @@ pub async fn run_agent(opts: AgentOptions) -> AgentOutcome {
             }
             Ok(AgentAction::Run { command, reason }) => {
                 if opts.stream {
+                    let width = ui::term_width();
+                    let step_title = format!("步骤 {}/{}", step, max_steps);
+                    let model_tag = if model.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" {} {}", ink.g_dot(), model)
+                    };
+                    let header_plain_w = 5 + ui::display_width(&step_title) + ui::display_width(&model_tag);
+                    let rule_len = width.saturating_sub(header_plain_w + 1).max(3);
                     eprintln!(
-                        "\n{} {}",
-                        ink.cyan("▶"),
-                        ink.bold(&format!("步骤 {}/{}", step, max_steps))
+                        "\n{} {} {}{} {}",
+                        ink.muted(ink.g_top()),
+                        ink.info(ink.g_step()),
+                        ink.bold(&step_title),
+                        ink.muted(&model_tag),
+                        ink.muted(&ink.g_rule().repeat(rule_len))
                     );
                     if let Some(r) = &reason {
-                        eprintln!("  {}：{}", ink.dim("意图"), r);
+                        let r_lines = ui::wrap_width(r, width.saturating_sub(9));
+                        for (i, line) in r_lines.iter().enumerate() {
+                            if i == 0 {
+                                eprintln!(
+                                    "{} {}  {}",
+                                    ink.muted(ink.g_rail()),
+                                    ink.muted("意图"),
+                                    line
+                                );
+                            } else {
+                                eprintln!("{}       {}", ink.muted(ink.g_rail()), line);
+                            }
+                        }
                     }
-                    eprintln!("  {} {}", ink.dim("命令"), ink.bold(&command));
+                    let c_lines = ui::wrap_width(&command, width.saturating_sub(9));
+                    for (i, line) in c_lines.iter().enumerate() {
+                        if i == 0 {
+                            eprintln!(
+                                "{} {}  {}",
+                                ink.muted(ink.g_rail()),
+                                ink.muted("命令"),
+                                ink.bold(line)
+                            );
+                        } else {
+                            eprintln!("{}       {}", ink.muted(ink.g_rail()), ink.bold(line));
+                        }
+                    }
                 }
                 let reasons = danger_reasons(&command);
                 let mut approved = true;
                 if !reasons.is_empty() {
-                    match confirm_danger(&ink, &command, &reasons, &mut auto_approve) {
+                    match confirm_danger(&ink, &command, &reasons, &mut auto_approve, opts.stream) {
                         Confirm::Once | Confirm::Always => approved = true,
                         Confirm::Deny => approved = false,
                     }
                 }
                 if !approved {
                     if opts.stream {
-                        eprintln!("  {} 已跳过（未获授权）", ink.yellow("!"));
+                        eprintln!(
+                            "{} {} {}",
+                            ink.muted(ink.g_bot()),
+                            ink.warn("!"),
+                            ink.muted("已跳过（未获授权）")
+                        );
                     }
                     let record = SessionCommand {
                         command: command.clone(),
@@ -1014,6 +1231,14 @@ pub async fn run_agent(opts: AgentOptions) -> AgentOutcome {
                     continue;
                 }
 
+                if opts.stream {
+                    let width = ui::term_width();
+                    eprintln!(
+                        "{}{}",
+                        ink.muted(ink.g_mid()),
+                        ink.muted(&ink.g_rule().repeat(width.saturating_sub(2).max(8)))
+                    );
+                }
                 let cmd_started = Instant::now();
                 let exec = execute_command(&command, &working_cwd, opts.stream);
                 let duration_ms = cmd_started.elapsed().as_millis() as u64;
@@ -1029,17 +1254,35 @@ pub async fn run_agent(opts: AgentOptions) -> AgentOutcome {
                     step, command, exec.exit_code, duration_ms, transcript_output
                 ));
                 if opts.stream {
-                    let status_color = if exec.exit_code == 0 {
-                        ink.green(&format!("退出码 {}", exec.exit_code))
+                    if exec.needs_newline {
+                        eprintln!();
+                    }
+                    let dur = ui::format_duration(duration_ms);
+                    let status_badge = if exec.exit_code == 0 {
+                        format!(
+                            "{} {}",
+                            ink.ok(ink.g_ok()),
+                            ink.ok(&format!("退出码 {}", exec.exit_code))
+                        )
                     } else {
-                        ink.red(&format!("退出码 {}", exec.exit_code))
+                        format!(
+                            "{} {}",
+                            ink.err(ink.g_err()),
+                            ink.err(&format!("退出码 {}", exec.exit_code))
+                        )
+                    };
+                    let timeout_note = if exec.timed_out {
+                        format!(" {} {}", ink.muted(ink.g_dot()), ink.warn_bold("已超时终止"))
+                    } else {
+                        String::new()
                     };
                     eprintln!(
-                        "  {} {} · {}ms{}",
-                        ink.dim("↳"),
-                        status_color,
-                        duration_ms,
-                        if exec.timed_out { " · 已超时终止" } else { "" }
+                        "{} {} {} {}{}",
+                        ink.muted(ink.g_bot()),
+                        status_badge,
+                        ink.muted(ink.g_dot()),
+                        ink.muted(&dur),
+                        timeout_note
                     );
                 }
                 commands.push(SessionCommand {
@@ -1086,20 +1329,36 @@ pub async fn run_agent(opts: AgentOptions) -> AgentOutcome {
 
     let latency_ms = started.elapsed().as_millis() as u64;
     if opts.stream {
+        let width = ui::term_width();
+        let meta = format!(
+            "{} {} {} 步 {} {}",
+            if model.is_empty() { "?" } else { model.as_str() },
+            ink.g_dot(),
+            steps_used,
+            ink.g_dot(),
+            ui::format_duration(latency_ms)
+        );
         if ok {
-            eprintln!(
-                "\n{} {}\n  {}",
-                ink.green("✓"),
-                message.as_deref().unwrap_or("任务完成"),
-                ink.dim(&format!(
-                    "模型 {} · {} 步 · {}ms",
-                    if model.is_empty() { "?" } else { model.as_str() },
-                    steps_used,
-                    latency_ms
-                ))
-            );
+            let msg = message.as_deref().unwrap_or("任务完成");
+            let lines = ui::wrap_width(msg, width.saturating_sub(3));
+            for (i, line) in lines.iter().enumerate() {
+                if i == 0 {
+                    eprintln!("\n{} {}", ink.ok_bold(ink.g_ok()), ink.bold(line));
+                } else {
+                    eprintln!("  {}", ink.bold(line));
+                }
+            }
+            eprintln!("  {}", ink.muted(&meta));
         } else if let Some(err) = &error {
-            eprintln!("\n{} {}", ink.red("✗"), err);
+            let lines = ui::wrap_width(err, width.saturating_sub(3));
+            for (i, line) in lines.iter().enumerate() {
+                if i == 0 {
+                    eprintln!("\n{} {}", ink.err(ink.g_err()), line);
+                } else {
+                    eprintln!("  {}", line);
+                }
+            }
+            eprintln!("  {}", ink.muted(&meta));
         }
     }
 

@@ -6,35 +6,39 @@ mod models;
 mod o2a;
 mod triggers;
 mod tui;
+mod ui;
 mod web;
 
 use config::{Config, APP_VERSION};
 use serde_json::json;
 
 fn usage() -> String {
-    format!(
-        "oc-nl {ver} — OpenCode 驱动的终端自然语言任务代理\n\
-\n\
-用法:\n\
-  oc-nl setup                 启动首次配置向导 (OOBE TUI)\n\
-  oc-nl web [--port N] [--no-open]\n\
-                              启动本地 Web 配置台\n\
-  oc-nl agent <需求> [--mode cmd|fix] [--cmd ...] [--exit-code ...] [--note ...] [--cwd ...] [--session ID] [--max-steps N] [--format human|json] [--yes]
-                              在当前终端直接多步执行，完成自然语言需求并保留会话记忆
-  oc-nl run <需求>            agent 的别名
-  oc-nl query --mode cmd|fix --prompt ... [--cmd ...] [--exit-code ...] [--note ...] [--cwd ...] [--model ...]
-                              低层接口：调用模型生成/修复单条命令并输出 JSON
-  oc-nl ping [--model ID]     测试当前模型连通性，输出 JSON\n\
-  oc-nl config get <key>      读取配置项\n\
-  oc-nl config set <key> <v>  修改配置项\n\
-  oc-nl config shell          输出供 zsh 插件 eval 的变量\n\
-  oc-nl config show|path|reset\n\
-  oc-nl models [--json]       列出内置免费模型\n\
-  oc-nl setup-status          检查是否已完成首次配置 (exit 0 = 已配置)\n\
-  oc-nl doctor                环境与集成自检\n\
-  oc-nl version\n",
-        ver = APP_VERSION
-    )
+    let ink = ui::Ink::stdout();
+    let row = |cmd: &str, desc: &str| -> String {
+        format!(
+            "  {}  {}",
+            ink.bold(&ui::pad_right(cmd, 26)),
+            ink.muted(desc)
+        )
+    };
+    let mut out = String::new();
+    out.push_str(&ink.header(
+        &format!("oc-nl v{}", APP_VERSION),
+        "OpenCode 驱动的终端自然语言任务代理",
+    ));
+    out.push_str("\n\n");
+    out.push_str(&format!("{}\n", ink.muted("常用命令:")));
+    out.push_str(&format!("{}\n", row("oc-nl setup", "启动首次配置向导 (OOBE TUI)")));
+    out.push_str(&format!("{}\n", row("oc-nl web [--port N]", "启动本地 Web 配置台（加 --no-open 不自动打开）")));
+    out.push_str(&format!("{}\n", row("oc-nl agent <需求>", "在当前终端多步执行自然语言任务并保留会话记忆")));
+    out.push_str(&format!("{}\n", row("oc-nl run <需求>", "agent 的别名")));
+    out.push_str(&format!("{}\n", row("oc-nl models [--json]", "列出内置免费模型与当前启用状态")));
+    out.push_str(&format!("{}\n", row("oc-nl doctor", "环境、插件与配置自检")));
+    out.push_str(&format!("{}\n", row("oc-nl ping [--model ID]", "测试当前模型连通性并输出 JSON")));
+    out.push_str(&format!("{}\n", row("oc-nl config show|get|set", "查看或修改配置项（另支持 path / reset / shell）")));
+    out.push_str(&format!("{}\n", row("oc-nl query --prompt ...", "低层接口：生成或修复单条命令并输出 JSON")));
+    out.push_str(&format!("{}\n", row("oc-nl version", "输出版本号")));
+    out
 }
 
 #[derive(Default)]
@@ -485,14 +489,51 @@ fn cmd_models(args: &[String]) -> i32 {
             }
         }
     } else {
-        println!("{:<30} {:<32} {:>8}  {}", "ID", "名称", "上下文", "能力");
+        let ink = ui::Ink::stdout();
+        let cfg = config::load();
+        let width = ui::term_width();
+        println!(
+            "{}",
+            ink.header("oc-nl models", &format!("{} 个内置免费模型", list.len()))
+        );
+        println!(
+            "{}  {}  {}  {}",
+            ink.muted(&ui::pad_right("ID", 28)),
+            ink.muted(&ui::pad_right("名称", 26)),
+            ink.muted(&ui::pad_left("上下文", 6)),
+            ink.muted("状态 / 能力")
+        );
+        println!("{}", ink.rule(width.min(88)));
         for m in list {
+            let is_primary = cfg.model.model == m.id;
+            let is_fallback = !is_primary && cfg.model.fallback.iter().any(|f| f == &m.id);
+            let id_col = ui::pad_right(&m.id, 28);
+            let name_col = ui::pad_right(&m.name, 26);
+            let ctx_col = ui::pad_left(&models::format_context(m.context), 6);
+            let badge = if is_primary {
+                format!("{} ", ink.ok_bold("[主]"))
+            } else if is_fallback {
+                format!("{} ", ink.info("[备]"))
+            } else {
+                String::new()
+            };
+            let caps = if m.capabilities.is_empty() {
+                ink.muted("通用对话")
+            } else {
+                ink.muted(&m.capabilities.join(", "))
+            };
+            let id_styled = if is_primary {
+                ink.bold(&id_col)
+            } else {
+                id_col
+            };
             println!(
-                "{:<30} {:<32} {:>8}  {}",
-                m.id,
-                m.name,
-                models::format_context(m.context),
-                m.capabilities.join(", ")
+                "{}  {}  {}  {}{}",
+                id_styled,
+                name_col,
+                ink.muted(&ctx_col),
+                badge,
+                caps
             );
         }
     }
@@ -500,44 +541,16 @@ fn cmd_models(args: &[String]) -> i32 {
 }
 
 fn cmd_doctor() -> i32 {
+    let ink = ui::Ink::stdout();
     let (cfg, exists) = config::load_with_exists();
     let bin = std::env::current_exe()
-        .map(|p| p.display().to_string())
+        .map(|p| ui::shorten_home(&p.display().to_string()))
         .unwrap_or_else(|_| "?".into());
     let zshrc_ok = config::zshrc_has_plugin();
     let plugin_file = config::home_dir()
         .join(".oh-my-zsh/custom/plugins/oc-nl/oc-nl.plugin.zsh");
+    let plugin_ok = plugin_file.exists();
     let hist = logs::load(1000);
-    println!("oc-nl doctor · v{}", APP_VERSION);
-    println!("二进制      : {}", bin);
-    println!(
-        "配置文件    : {} ({})",
-        config::config_path().display(),
-        if exists { "已存在" } else { "未创建" }
-    );
-    println!("启用状态    : {}", if cfg.enabled { "开" } else { "关" });
-    println!("默认模型    : {}", cfg.model.model);
-    println!("备用模型    : {}", cfg.model.fallback.join(" → "));
-    println!("Base URL    : {}", cfg.model.base_url);
-    println!("超时        : {}s", cfg.model.timeout_secs);
-    println!(
-        "zshrc 插件  : {}",
-        if zshrc_ok {
-            "已启用 (oc-nl)"
-        } else {
-            "未检测到 oc-nl（可将 oc-nl 加入 plugins=()）"
-        }
-    );
-    println!(
-        "插件文件    : {} ({})",
-        plugin_file.display(),
-        if plugin_file.exists() { "已安装" } else { "未安装" }
-    );
-    println!(
-        "请求日志    : {} ({} 条)",
-        config::history_path().display(),
-        hist.len()
-    );
     let sessions_dir = config::state_dir().join("sessions");
     let session_count = std::fs::read_dir(&sessions_dir)
         .map(|rd| {
@@ -546,10 +559,81 @@ fn cmd_doctor() -> i32 {
                 .count()
         })
         .unwrap_or(0);
+
+    let kv = |label: &str, val: &str| {
+        println!(
+            "{} {}  {}",
+            ink.muted(ink.g_rail()),
+            ink.muted(&ui::pad_right(label, 10)),
+            val
+        );
+    };
+    let ok_tag = |msg: &str| format!("{} {}", ink.ok(ink.g_ok()), msg);
+    let warn_tag = |msg: &str| format!("{} {}", ink.warn("!"), ink.warn(msg));
+
+    println!("{}", ink.header("oc-nl doctor", &format!("v{}", APP_VERSION)));
+    kv("二进制", &bin);
+    kv(
+        "配置文件",
+        &format!(
+            "{} {}",
+            ui::shorten_home(&config::config_path().display().to_string()),
+            if exists {
+                ok_tag("已存在")
+            } else {
+                warn_tag("未创建")
+            }
+        ),
+    );
+    kv(
+        "启用状态",
+        &if cfg.enabled {
+            ok_tag("开启")
+        } else {
+            warn_tag("关闭")
+        },
+    );
+    kv("默认模型", &ink.bold(&cfg.model.model));
+    kv(
+        "备用模型",
+        &ink.muted(&cfg.model.fallback.join(&format!(" {} ", ink.g_arrow()))),
+    );
+    kv("Base URL", &cfg.model.base_url);
+    kv("超时", &format!("{}s", cfg.model.timeout_secs));
+    kv(
+        "zshrc 插件",
+        &if zshrc_ok {
+            ok_tag("已启用 (oc-nl)")
+        } else {
+            warn_tag("未检测到 oc-nl（可将 oc-nl 加入 plugins=()）")
+        },
+    );
+    kv(
+        "插件文件",
+        &format!(
+            "{} {}",
+            ui::shorten_home(&plugin_file.display().to_string()),
+            if plugin_ok {
+                ok_tag("已安装")
+            } else {
+                warn_tag("未安装")
+            }
+        ),
+    );
+    kv(
+        "请求日志",
+        &format!(
+            "{} {}",
+            ui::shorten_home(&config::history_path().display().to_string()),
+            ink.muted(&format!("({} 条)", hist.len()))
+        ),
+    );
     println!(
-        "会话记忆    : {} ({} 个终端会话)",
-        sessions_dir.display(),
-        session_count
+        "{} {}  {} {}",
+        ink.muted(ink.g_bot()),
+        ink.muted(&ui::pad_right("会话记忆", 10)),
+        ui::shorten_home(&sessions_dir.display().to_string()),
+        ink.muted(&format!("({} 个终端会话)", session_count))
     );
     0
 }
