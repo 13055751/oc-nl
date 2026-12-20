@@ -6,7 +6,7 @@
 
 use crate::config::{self, Config};
 use crate::engine;
-use crate::ui::{self, Ink};
+use crate::ui::{self, ColorLevel, Ink};
 use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode, is_raw_mode_enabled};
 use serde::{Deserialize, Serialize};
@@ -305,6 +305,177 @@ fn preview_raw(t: &str) -> String {
 
 // ---------- Thinking spinner & raw-mode TTY guard ----------
 
+const SPINNER_PALETTE_RGB: [(u8, u8, u8); 4] = [
+    (220, 38, 38), // Crimson
+    (217, 119, 6), // Amber
+    (21, 128, 61), // Emerald
+    (2, 132, 199), // Sky
+];
+const SPINNER_PALETTE_256: [u8; 4] = [160, 172, 28, 38];
+const SPINNER_PALETTE_BASIC: [&str; 4] = ["31", "33", "32", "36"];
+const SPINNER_MUTED_RGB: (u8, u8, u8) = (113, 113, 122);
+
+fn lerp_u8(a: u8, b: u8, t: f32) -> u8 {
+    let v = a as f32 + (b as f32 - a as f32) * t.clamp(0.0, 1.0);
+    v.round().clamp(0.0, 255.0) as u8
+}
+
+fn lerp_rgb(a: (u8, u8, u8), b: (u8, u8, u8), t: f32) -> (u8, u8, u8) {
+    (lerp_u8(a.0, b.0, t), lerp_u8(a.1, b.1, t), lerp_u8(a.2, b.2, t))
+}
+
+fn paint_rgb(c: (u8, u8, u8), text: &str) -> String {
+    format!("\x1b[38;2;{};{};{}m{}\x1b[0m", c.0, c.1, c.2, text)
+}
+
+fn paint_256(code: u8, text: &str) -> String {
+    format!("\x1b[38;5;{}m{}\x1b[0m", code, text)
+}
+
+fn paint_basic(code: &str, text: &str) -> String {
+    format!("\x1b[{}m{}\x1b[0m", code, text)
+}
+
+/// Render the single-cell sparkling star breathing animation (`· + * ◆ * +`)
+/// with breathing brightness and per-cycle color/gradient shift.
+fn render_spark(ink: Ink, idx: usize) -> String {
+    const UNICODE_FRAMES: [&str; 6] = ["·", "+", "*", "◆", "*", "+"];
+    const ASCII_FRAMES: [&str; 6] = [".", "+", "*", "#", "*", "+"];
+    const BREATH: [f32; 6] = [0.35, 0.65, 0.90, 1.0, 0.85, 0.55];
+
+    let step_in_cycle = idx % UNICODE_FRAMES.len();
+    let cycle = idx / UNICODE_FRAMES.len();
+    let frame = if ink.unicode {
+        UNICODE_FRAMES[step_in_cycle]
+    } else {
+        ASCII_FRAMES[step_in_cycle]
+    };
+
+    match ink.level {
+        ColorLevel::TrueColor => {
+            let cur_rgb = SPINNER_PALETTE_RGB[cycle % SPINNER_PALETTE_RGB.len()];
+            let next_rgb = SPINNER_PALETTE_RGB[(cycle + 1) % SPINNER_PALETTE_RGB.len()];
+            let progress = step_in_cycle as f32 / UNICODE_FRAMES.len() as f32;
+            let accent = lerp_rgb(cur_rgb, next_rgb, progress * 0.65);
+            let tinted = lerp_rgb(SPINNER_MUTED_RGB, accent, BREATH[step_in_cycle]);
+            if step_in_cycle == 3 {
+                format!(
+                    "\x1b[1;38;2;{};{};{}m{}\x1b[0m",
+                    tinted.0, tinted.1, tinted.2, frame
+                )
+            } else {
+                paint_rgb(tinted, frame)
+            }
+        }
+        ColorLevel::Ansi256 => {
+            let accent = SPINNER_PALETTE_256[cycle % SPINNER_PALETTE_256.len()];
+            if step_in_cycle == 0 {
+                ink.muted(frame)
+            } else if step_in_cycle == 3 {
+                format!("\x1b[1;38;5;{}m{}\x1b[0m", accent, frame)
+            } else {
+                paint_256(accent, frame)
+            }
+        }
+        ColorLevel::Basic => {
+            let accent = SPINNER_PALETTE_BASIC[cycle % SPINNER_PALETTE_BASIC.len()];
+            if step_in_cycle == 0 {
+                ink.muted(frame)
+            } else if step_in_cycle == 3 {
+                format!("\x1b[1;{}m{}\x1b[0m", accent, frame)
+            } else {
+                paint_basic(accent, frame)
+            }
+        }
+        ColorLevel::None => frame.to_string(),
+    }
+}
+
+/// Optional 4-cell ink-rail sliding bar (`OC_NL_SPINNER=bar`) with per-cycle color shift.
+fn render_ink_bar(ink: Ink, idx: usize) -> String {
+    const POSITIONS: [usize; 6] = [0, 1, 2, 3, 2, 1];
+    let step_in_cycle = idx % POSITIONS.len();
+    let cycle = idx / POSITIONS.len();
+    let pos = POSITIONS[step_in_cycle];
+    let hi_ch = if ink.unicode { "━" } else { "=" };
+    let lo_ch = if ink.unicode { "─" } else { "-" };
+
+    let mut out = String::new();
+    match ink.level {
+        ColorLevel::TrueColor => {
+            let cur_rgb = SPINNER_PALETTE_RGB[cycle % SPINNER_PALETTE_RGB.len()];
+            let next_rgb = SPINNER_PALETTE_RGB[(cycle + 1) % SPINNER_PALETTE_RGB.len()];
+            let progress = step_in_cycle as f32 / POSITIONS.len() as f32;
+            let accent = lerp_rgb(cur_rgb, next_rgb, progress * 0.65);
+            let trail = lerp_rgb(SPINNER_MUTED_RGB, accent, 0.45);
+            for i in 0..4 {
+                if i == pos {
+                    out.push_str(&paint_rgb(accent, hi_ch));
+                } else if i.abs_diff(pos) == 1 {
+                    out.push_str(&paint_rgb(trail, lo_ch));
+                } else {
+                    out.push_str(&paint_rgb(SPINNER_MUTED_RGB, lo_ch));
+                }
+            }
+        }
+        ColorLevel::Ansi256 => {
+            let accent = SPINNER_PALETTE_256[cycle % SPINNER_PALETTE_256.len()];
+            for i in 0..4 {
+                if i == pos {
+                    out.push_str(&paint_256(accent, hi_ch));
+                } else {
+                    out.push_str(&ink.muted(lo_ch));
+                }
+            }
+        }
+        ColorLevel::Basic => {
+            let accent = SPINNER_PALETTE_BASIC[cycle % SPINNER_PALETTE_BASIC.len()];
+            for i in 0..4 {
+                if i == pos {
+                    out.push_str(&paint_basic(accent, hi_ch));
+                } else {
+                    out.push_str(&ink.muted(lo_ch));
+                }
+            }
+        }
+        ColorLevel::None => {
+            for i in 0..4 {
+                out.push_str(if i == pos { hi_ch } else { lo_ch });
+            }
+        }
+    }
+    out
+}
+
+/// Subtle text shimmer tinted by the current cycle color on TrueColor terminals.
+fn render_shimmer_label(ink: Ink, label: &str, idx: usize) -> String {
+    if ink.level != ColorLevel::TrueColor {
+        return ink.muted(label);
+    }
+    let cycle = idx / 6;
+    let accent = SPINNER_PALETTE_RGB[cycle % SPINNER_PALETTE_RGB.len()];
+    let highlight = lerp_rgb(SPINNER_MUTED_RGB, accent, 0.72);
+    let chars: Vec<char> = label.chars().collect();
+    if chars.is_empty() {
+        return String::new();
+    }
+    let span = chars.len() + 6;
+    let wave = idx % span;
+    let mut out = String::with_capacity(label.len() * 16);
+    for (i, ch) in chars.iter().enumerate() {
+        let dist = i.abs_diff(wave);
+        let c = match dist {
+            0 => highlight,
+            1 => lerp_rgb(SPINNER_MUTED_RGB, highlight, 0.55),
+            2 => lerp_rgb(SPINNER_MUTED_RGB, highlight, 0.25),
+            _ => SPINNER_MUTED_RGB,
+        };
+        let mut buf = [0u8; 4];
+        out.push_str(&paint_rgb(c, ch.encode_utf8(&mut buf)));
+    }
+    out
+}
+
 struct Spinner {
     stop: Arc<AtomicBool>,
     handle: Option<thread::JoinHandle<()>>,
@@ -312,7 +483,7 @@ struct Spinner {
 }
 
 impl Spinner {
-    fn start(ink: Ink, label: String, enabled: bool) -> Self {
+    fn start(ink: Ink, step: usize, max_steps: usize, enabled: bool) -> Self {
         let active = enabled && io::stderr().is_terminal();
         if !active {
             return Self {
@@ -321,14 +492,13 @@ impl Spinner {
                 active: false,
             };
         }
+        let style = std::env::var("OC_NL_SPINNER")
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
         let stop = Arc::new(AtomicBool::new(false));
         let stop_flag = stop.clone();
         let handle = thread::spawn(move || {
-            let frames: &[&str] = if ink.unicode {
-                &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
-            } else {
-                &["-", "\\", "|", "/"]
-            };
             let started = Instant::now();
             let mut idx = 0usize;
             for _ in 0..3 {
@@ -338,12 +508,34 @@ impl Spinner {
                 thread::sleep(Duration::from_millis(40));
             }
             while !stop_flag.load(Ordering::Relaxed) {
-                let elapsed = ui::format_duration(started.elapsed().as_millis() as u64);
-                let frame = frames[idx % frames.len()];
+                let elapsed_ms = started.elapsed().as_millis() as u64;
+                let elapsed = ui::format_duration(elapsed_ms);
+                let phase = if elapsed_ms < 4_000 {
+                    "思考中…"
+                } else if elapsed_ms < 12_000 {
+                    "正在规划步骤…"
+                } else {
+                    "等待模型响应…"
+                };
+                let label = format!("{} 步骤 {}/{}", phase, step, max_steps);
+                let glyph = match style.as_str() {
+                    "bar" => render_ink_bar(ink, idx),
+                    "wave" => {
+                        const FRAMES: &[&str] = &["▁▃▅▃", "▃▅▇▅", "▅▇▅▃", "▃▅▃▁"];
+                        let f = if ink.unicode { FRAMES[idx % FRAMES.len()] } else { "==--" };
+                        ink.info(f)
+                    }
+                    "dots" => {
+                        const FRAMES: &[&str] = &[".  ", ".. ", "..."];
+                        ink.info(FRAMES[idx % FRAMES.len()])
+                    }
+                    _ => render_spark(ink, idx),
+                };
+                let styled_label = render_shimmer_label(ink, &label, idx);
                 let line = format!(
                     "\r\x1b[2K{} {} {} {}",
-                    ink.info(frame),
-                    ink.muted(&label),
+                    glyph,
+                    styled_label,
                     ink.muted(ink.g_dot()),
                     ink.muted(&elapsed)
                 );
@@ -352,7 +544,7 @@ impl Spinner {
                 let _ = err.flush();
                 drop(err);
                 idx = idx.wrapping_add(1);
-                thread::sleep(Duration::from_millis(80));
+                thread::sleep(Duration::from_millis(130));
             }
         });
         Self {
@@ -1114,11 +1306,7 @@ pub async fn run_agent(opts: AgentOptions) -> AgentOutcome {
     for step in 1..=max_steps {
         steps_used = step;
         let prompt = build_agent_prompt(&cfg, &opts, &working_cwd, &session, &transcript);
-        let spinner = Spinner::start(
-            ink,
-            format!("思考中… 步骤 {}/{}", step, max_steps),
-            opts.stream,
-        );
+        let spinner = Spinner::start(ink, step, max_steps, opts.stream);
         let generated = engine::generate_text(&cfg, &prompt, opts.model.as_deref(), 1536).await;
         spinner.finish();
         if !generated.model.is_empty() {
