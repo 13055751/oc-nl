@@ -44,7 +44,7 @@ die()  { printf '%s│%s %s✗%s %s\n' "$E_DIM" "$E_RESET" "$E_RED" "$E_RESET" "
 printf '\n%s▌%s %soc-nl%s %s· 终端任务代理安装程序%s\n' "$C_BRAND" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
 
 # ---------- Configuration ----------
-REPO="${OC_NL_REPO:-13055751/oc-nl}"
+REPO="${OC_NL_REPO:-revelune/oc-nl}"
 VERSION="${OC_NL_VERSION:-latest}"
 INSTALL_DIR="${OC_NL_INSTALL_DIR:-$HOME/.local/bin}"
 PATCH_ZSHRC="${OC_NL_PATCH_ZSHRC:-0}"

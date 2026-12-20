@@ -130,7 +130,7 @@ _oc_nl_download_bin() {
   (( $+commands[curl] )) || return 1
   local target base url tmp dest
   target="$(_oc_nl_detect_target)" || return 1
-  base="${OC_NL_DOWNLOAD_BASE:-https://github.com/13055751/oc-nl/releases/latest/download}"
+  base="${OC_NL_DOWNLOAD_BASE:-https://github.com/revelune/oc-nl/releases/latest/download}"
   url="${base%/}/oc-nl-${target}.tar.gz"
   tmp="$(mktemp -d 2>/dev/null)" || return 1
 

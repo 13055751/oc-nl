@@ -36,7 +36,7 @@
 ### 方式一：一键安装脚本
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/13055751/oc-nl/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/revelune/oc-nl/main/install.sh | bash
 ```
 
 脚本会：
@@ -53,13 +53,13 @@ curl -fsSL https://raw.githubusercontent.com/13055751/oc-nl/main/install.sh | ba
 | --- | --- | --- |
 | `OC_NL_VERSION` | `latest` | 要安装的 Release 版本，例如 `v0.1.0` |
 | `OC_NL_INSTALL_DIR` | `$HOME/.local/bin` | 二进制安装目录 |
-| `OC_NL_REPO` | `13055751/oc-nl` | GitHub 仓库（`owner/repo`） |
+| `OC_NL_REPO` | `revelune/oc-nl` | GitHub 仓库（`owner/repo`） |
 | `OC_NL_PATCH_ZSHRC` | `0`（未设置） | 设为 `1` 时，用 `python3` 把 `oc-nl` 加入 `~/.zshrc` 的 `plugins=(...)`，并先备份为 `~/.zshrc.oc-nl.bak` |
 
 示例：安装指定版本并自动修改 `.zshrc`：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/13055751/oc-nl/main/install.sh \
+curl -fsSL https://raw.githubusercontent.com/revelune/oc-nl/main/install.sh \
   | OC_NL_VERSION=v0.1.0 OC_NL_PATCH_ZSHRC=1 bash
 ```
 
@@ -68,7 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/13055751/oc-nl/main/install.sh \
 ```bash
 # x86_64 机器；aarch64 请把文件名换成 oc-nl-aarch64-unknown-linux-musl.tar.gz
 curl -fL -o oc-nl.tar.gz \
-  https://github.com/13055751/oc-nl/releases/latest/download/oc-nl-x86_64-unknown-linux-musl.tar.gz
+  https://github.com/revelune/oc-nl/releases/latest/download/oc-nl-x86_64-unknown-linux-musl.tar.gz
 tar -xzf oc-nl.tar.gz
 mkdir -p ~/.local/bin
 install -m 0755 oc-nl ~/.local/bin/oc-nl
@@ -523,7 +523,7 @@ oc-nl query --mode cmd --prompt "查看占用 8080 端口的进程"
 | `OC_NL_TUI_COLOR` | OOBE TUI 色彩模式 | `truecolor`（或 `true`/`24bit`/`rgb`）、`256`（或 `ansi256`）、`basic`（或 `16`/`mono`/`none`）；未设置或无法识别时根据 `COLORTERM` / `TERM` 自动判断，`NO_COLOR` 或 `TERM=dumb` 回退 basic |
 | `OC_NL_NO_OOBE` | 非空时禁用插件的自动 OOBE 拉起 | 默认未设置（自动 OOBE 开启） |
 | `OC_NL_NO_DOWNLOAD` | 非空时禁用插件自动下载缺失的二进制 | 默认未设置 |
-| `OC_NL_DOWNLOAD_BASE` | 插件自动下载二进制的基准地址 | 默认 `https://github.com/13055751/oc-nl/releases/latest/download`，插件追加 `/oc-nl-<target>.tar.gz` |
+| `OC_NL_DOWNLOAD_BASE` | 插件自动下载二进制的基准地址 | 默认 `https://github.com/revelune/oc-nl/releases/latest/download`，插件追加 `/oc-nl-<target>.tar.gz` |
 | `OC_NL_AGENT` | oc-nl 执行 agent 命令时注入给子 shell 的内部标记 | 值为 `1` |
 | `XDG_CONFIG_HOME` / `XDG_STATE_HOME` | 标准 XDG 目录变量，分别影响配置路径与状态/日志/会话路径 | 未设置时使用 `~/.config` 与 `~/.local/state` |
 | `NO_COLOR` | 禁用 TUI 与 agent 输出的 ANSI 色彩 | 非空时生效（`OC_NL_TUI_COLOR` 优先于自动检测） |

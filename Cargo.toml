@@ -5,7 +5,7 @@ edition = "2021"
 rust-version = "1.88"
 description = "oc-nl — OpenCode-powered terminal task agent for zsh (Rust core, OMZ plugin, OOBE TUI, web config console)"
 license = "MIT"
-repository = "https://github.com/13055751/oc-nl"
+repository = "https://github.com/revelune/oc-nl"
 
 [[bin]]
 name = "oc-nl"
