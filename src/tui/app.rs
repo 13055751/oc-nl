@@ -153,11 +153,11 @@ impl App {
             .map(|p| std::fs::create_dir_all(p).is_ok())
             .unwrap_or(false);
         let zshrc_enabled = config::zshrc_has_plugin();
-        let plugin_file = config::home_dir().join(".oh-my-zsh/custom/plugins/oc-nl/oc-nl.plugin.zsh");
+        let plugin_file = config::home_dir().join(".oh-my-zsh/custom/plugins/zask/zask.plugin.zsh");
         let zsh_value = if zshrc_enabled {
-            "已启用 oc-nl".to_string()
+            "已启用 zask".to_string()
         } else if plugin_file.exists() {
-            "插件已安装，但 ~/.zshrc 的 plugins=() 中还没有 oc-nl".to_string()
+            "插件已安装，但 ~/.zshrc 的 plugins=() 中还没有 zask".to_string()
         } else {
             "尚未安装 OMZ 插件（可稍后安装）".to_string()
         };

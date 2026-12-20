@@ -202,12 +202,12 @@ impl Config {
     /// Effective config for API calls: config file + environment overrides (never persisted).
     pub fn effective(&self) -> Config {
         let mut c = self.clone();
-        if let Some(v) = env_any(&["OC_NL_MODEL", "AGY_NL_MODEL"]) {
+        if let Some(v) = env_any(&["ZASK_MODEL", "AGY_NL_MODEL"]) {
             if !v.trim().is_empty() {
                 c.model.model = v.trim().to_string();
             }
         }
-        if let Some(v) = env_any(&["OC_NL_FALLBACK_MODELS"]) {
+        if let Some(v) = env_any(&["ZASK_FALLBACK_MODELS"]) {
             let list: Vec<String> = v
                 .split(',')
                 .map(|s| s.trim().to_string())
@@ -215,20 +215,20 @@ impl Config {
                 .collect();
             c.model.fallback = list;
         }
-        if let Some(v) = env_any(&["OC_NL_API_KEY", "AGY_NL_API_KEY"]) {
+        if let Some(v) = env_any(&["ZASK_API_KEY", "AGY_NL_API_KEY"]) {
             if !v.trim().is_empty() {
                 c.model.api_key = v.trim().to_string();
             }
         }
-        if let Some(v) = env_any(&["OC_NL_BASE_URL"]) {
+        if let Some(v) = env_any(&["ZASK_BASE_URL"]) {
             if !v.trim().is_empty() {
                 c.model.base_url = v.trim().to_string();
             }
         }
-        if let Some(v) = env_any(&["OC_NL_EFFORT", "AGY_NL_EFFORT"]) {
+        if let Some(v) = env_any(&["ZASK_EFFORT", "AGY_NL_EFFORT"]) {
             c.model.effort = v.trim().to_string();
         }
-        if let Some(v) = env_any(&["OC_NL_TIMEOUT", "AGY_NL_TIMEOUT"]) {
+        if let Some(v) = env_any(&["ZASK_TIMEOUT", "AGY_NL_TIMEOUT"]) {
             if let Some(secs) = parse_timeout(&v) {
                 c.model.timeout_secs = secs;
             }
@@ -296,7 +296,7 @@ fn parse_timeout(raw: &str) -> Option<u64> {
 }
 
 pub fn config_path() -> PathBuf {
-    if let Ok(p) = std::env::var("OC_NL_CONFIG") {
+    if let Ok(p) = std::env::var("ZASK_CONFIG") {
         if !p.trim().is_empty() {
             return PathBuf::from(p);
         }
@@ -306,7 +306,7 @@ pub fn config_path() -> PathBuf {
         .filter(|s| !s.trim().is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| home_dir().join(".config"));
-    base.join("oc-nl").join("config.toml")
+    base.join("zask").join("config.toml")
 }
 
 pub fn state_dir() -> PathBuf {
@@ -315,7 +315,7 @@ pub fn state_dir() -> PathBuf {
         .filter(|s| !s.trim().is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| home_dir().join(".local").join("state"));
-    base.join("oc-nl")
+    base.join("zask")
 }
 
 pub fn history_path() -> PathBuf {
@@ -396,7 +396,7 @@ pub fn zshrc_has_plugin() -> bool {
             s.contains("opencode-nl")
                 || s.lines().any(|l| {
                     let t = l.trim();
-                    t == "oc-nl" || t.contains(" oc-nl") || t.starts_with("oc-nl")
+                    t == "zask" || t.contains(" zask") || t.starts_with("zask")
                 })
         })
         .unwrap_or(false)

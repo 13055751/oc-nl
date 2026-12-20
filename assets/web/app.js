@@ -50,7 +50,7 @@
 
   /* ---------- API ---------- */
   async function api(path, opts = {}) {
-    const headers = Object.assign({ 'X-OCNL-Token': TOKEN }, opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}, opts.headers || {});
+    const headers = Object.assign({ 'X-ZASK-Token': TOKEN }, opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}, opts.headers || {});
     let res;
     try {
       res = await fetch(path, {
@@ -184,7 +184,7 @@
       state.config = normalizeConfig(d.config, state.meta.defaults);
       state.dirty = false;
       hideBanner();
-      if (!TOKEN) showBanner('提示：URL 中缺少 ?token= 参数。', '若服务端启用了令牌校验，请从 `oc-nl web` 打开的链接进入。');
+      if (!TOKEN) showBanner('提示：URL 中缺少 ?token= 参数。', '若服务端启用了令牌校验，请从 `zask web` 打开的链接进入。');
     } else {
       const err = cfgRes.reason || new Error('未知错误');
       state.config = state.config || normalizeConfig({}, null);
@@ -636,7 +636,7 @@
     const parts = ['<div class="result-grid">'];
     if (res.model) parts.push('<div class="result-meta"><span class="ink-pill">模型：' + esc(res.model) + '</span><span class="ink-pill">耗时：' + esc(fmtMs(res.latency_ms)) + '</span></div>');
     if (ok && res.command) {
-      parts.push('<div class="terminal"><div class="terminal-bar"><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-title">oc-nl — generated command</span></div>' +
+      parts.push('<div class="terminal"><div class="terminal-bar"><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-dot"></span><span class="terminal-title">zask — generated command</span></div>' +
         '<div class="terminal-body"><span class="terminal-prompt">$</span><pre class="terminal-cmd" id="pgCmdText">' + esc(res.command) + '</pre>' +
         '<button type="button" class="terminal-copy" id="pgCopyBtn">复制</button></div></div>');
     }
@@ -863,12 +863,12 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'oc-nl-config.json';
+      a.download = 'zask-config.json';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast('配置已导出为 oc-nl-config.json');
+      toast('配置已导出为 zask-config.json');
     } catch (err) {
       toast('导出失败：' + err.message, 'error');
     }

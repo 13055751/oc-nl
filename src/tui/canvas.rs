@@ -53,7 +53,7 @@ fn env_nonempty(k: &str) -> Option<String> {
 }
 
 pub fn detect_color_mode() -> ColorMode {
-    if let Some(v) = env_nonempty("OC_NL_TUI_COLOR") {
+    if let Some(v) = env_nonempty("ZASK_TUI_COLOR") {
         match v.trim().to_ascii_lowercase().as_str() {
             "truecolor" | "true" | "24bit" | "rgb" => return ColorMode::TrueColor,
             "256" | "ansi256" => return ColorMode::Ansi256,

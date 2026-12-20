@@ -289,10 +289,10 @@ pub fn project_id(project: &str) -> String {
 }
 
 fn current_session_signal() -> String {
-    std::env::var("OC_NL_SESSION_ID")
+    std::env::var("ZASK_SESSION_ID")
         .ok()
         .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "oc-nl-default".to_string())
+        .unwrap_or_else(|| "zask-default".to_string())
 }
 
 /// Build exact v2.2.3 OpenCode free-lane HTTP headers (omits `x-opencode-request` and `accept`).

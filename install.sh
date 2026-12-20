@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# oc-nl installer — installs the Rust terminal task agent binary and (when present) the Oh My Zsh plugin.
+# zask installer — installs the Rust terminal task agent binary and (when present) the Oh My Zsh plugin.
 # Usage: bash install.sh   or   curl -fsSL .../install.sh | bash
 set -euo pipefail
 
@@ -41,13 +41,13 @@ info() { printf '%s│%s %s·%s %s\n' "$C_DIM" "$C_RESET" "$C_BLUE" "$C_RESET" "
 warn() { printf '%s│%s %s⚠%s %s\n' "$E_DIM" "$E_RESET" "$E_YELLOW" "$E_RESET" "$*" >&2; }
 die()  { printf '%s│%s %s✗%s %s\n' "$E_DIM" "$E_RESET" "$E_RED" "$E_RESET" "$*" >&2; exit 1; }
 
-printf '\n%s▌%s %soc-nl%s %s· 终端任务代理安装程序%s\n' "$C_BRAND" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
+printf '\n%s▌%s %szask%s %s· 终端任务代理安装程序%s\n' "$C_BRAND" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
 
 # ---------- Configuration ----------
-REPO="${OC_NL_REPO:-revelune/oc-nl}"
-VERSION="${OC_NL_VERSION:-latest}"
-INSTALL_DIR="${OC_NL_INSTALL_DIR:-$HOME/.local/bin}"
-PATCH_ZSHRC="${OC_NL_PATCH_ZSHRC:-0}"
+REPO="${ZASK_REPO:-revelune/zask}"
+VERSION="${ZASK_VERSION:-latest}"
+INSTALL_DIR="${ZASK_INSTALL_DIR:-$HOME/.local/bin}"
+PATCH_ZSHRC="${ZASK_PATCH_ZSHRC:-0}"
 
 # Expand a leading ~/ because it comes from an environment variable.
 case "$INSTALL_DIR" in
@@ -55,14 +55,14 @@ case "$INSTALL_DIR" in
   "~")   INSTALL_DIR="$HOME" ;;
 esac
 
-[[ -n "$REPO" ]] || die "OC_NL_REPO 不能为空"
-[[ -n "$VERSION" ]] || die "OC_NL_VERSION 不能为空"
-[[ -n "$INSTALL_DIR" ]] || die "OC_NL_INSTALL_DIR 不能为空"
-[[ "$INSTALL_DIR" != "/" ]] || die "拒绝安装到根目录 /，请设置 OC_NL_INSTALL_DIR"
+[[ -n "$REPO" ]] || die "ZASK_REPO 不能为空"
+[[ -n "$VERSION" ]] || die "ZASK_VERSION 不能为空"
+[[ -n "$INSTALL_DIR" ]] || die "ZASK_INSTALL_DIR 不能为空"
+[[ "$INSTALL_DIR" != "/" ]] || die "拒绝安装到根目录 /，请设置 ZASK_INSTALL_DIR"
 
 # ---------- Platform detection ----------
 OS="$(uname -s 2>/dev/null || true)"
-[[ "$OS" == "Linux" ]] || die "oc-nl 目前仅支持 Linux（当前系统: ${OS:-未知}）"
+[[ "$OS" == "Linux" ]] || die "zask 目前仅支持 Linux（当前系统: ${OS:-未知}）"
 
 ARCH="$(uname -m 2>/dev/null || true)"
 case "$ARCH" in
@@ -88,7 +88,7 @@ if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
 fi
 
 # ---------- Temp dir & cleanup ----------
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/oc-nl-install.XXXXXX")" || die "无法创建临时目录"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/zask-install.XXXXXX")" || die "无法创建临时目录"
 cleanup() {
   if [[ -n "${TMP_DIR:-}" && -d "$TMP_DIR" ]]; then
     rm -rf -- "$TMP_DIR"
@@ -108,43 +108,43 @@ download_file() {
 
 # ---------- Download release archive ----------
 if [[ "$VERSION" == "latest" ]]; then
-  URL="https://github.com/${REPO}/releases/latest/download/oc-nl-${TARGET}.tar.gz"
+  URL="https://github.com/${REPO}/releases/latest/download/zask-${TARGET}.tar.gz"
 else
-  URL="https://github.com/${REPO}/releases/${VERSION}/download/oc-nl-${TARGET}.tar.gz"
+  URL="https://github.com/${REPO}/releases/${VERSION}/download/zask-${TARGET}.tar.gz"
 fi
-ARCHIVE="$TMP_DIR/oc-nl-${TARGET}.tar.gz"
+ARCHIVE="$TMP_DIR/zask-${TARGET}.tar.gz"
 
 info "目标平台: Linux / ${TARGET}（${ARCH}）"
 info "版本: ${VERSION} · 仓库: ${REPO}"
 info "正在下载: ${URL}"
 if ! download_file "$URL" "$ARCHIVE"; then
   die "下载失败: ${URL}
-请检查网络连接、版本号（OC_NL_VERSION，例如 v0.1.0）或仓库名（OC_NL_REPO）。"
+请检查网络连接、版本号（ZASK_VERSION，例如 v0.1.0）或仓库名（ZASK_REPO）。"
 fi
 [[ -s "$ARCHIVE" ]] || die "下载的文件为空: ${URL}"
 
-# ---------- Verify archive contains oc-nl ----------
+# ---------- Verify archive contains zask ----------
 if ! TAR_LIST="$(tar -tzf "$ARCHIVE" 2>/dev/null)"; then
   die "下载的文件不是有效的 tar.gz 压缩包: ${URL}"
 fi
-if ! grep -qxE '(\./)?oc-nl' <<<"$TAR_LIST"; then
-  die "压缩包中未找到 oc-nl 可执行文件（压缩包内容可能不完整）"
+if ! grep -qxE '(\./)?zask' <<<"$TAR_LIST"; then
+  die "压缩包中未找到 zask 可执行文件（压缩包内容可能不完整）"
 fi
 mkdir -p "$TMP_DIR/extract"
 if ! tar -xzf "$ARCHIVE" -C "$TMP_DIR/extract"; then
   die "解压失败: ${ARCHIVE}"
 fi
-SRC_BIN="$TMP_DIR/extract/oc-nl"
-[[ -f "$SRC_BIN" ]] || die "解压后未找到 oc-nl 可执行文件"
-ok "压缩包校验通过（包含 oc-nl）"
+SRC_BIN="$TMP_DIR/extract/zask"
+[[ -f "$SRC_BIN" ]] || die "解压后未找到 zask 可执行文件"
+ok "压缩包校验通过（包含 zask）"
 
 # ---------- Install binary ----------
 if ! mkdir -p "$INSTALL_DIR" 2>/dev/null; then
-  die "无法创建安装目录: ${INSTALL_DIR}（请检查权限，或设置 OC_NL_INSTALL_DIR）"
+  die "无法创建安装目录: ${INSTALL_DIR}（请检查权限，或设置 ZASK_INSTALL_DIR）"
 fi
-[[ -w "$INSTALL_DIR" ]] || die "安装目录不可写: ${INSTALL_DIR}（请检查权限，或设置 OC_NL_INSTALL_DIR）"
+[[ -w "$INSTALL_DIR" ]] || die "安装目录不可写: ${INSTALL_DIR}（请检查权限，或设置 ZASK_INSTALL_DIR）"
 
-DEST="${INSTALL_DIR}/oc-nl"
+DEST="${INSTALL_DIR}/zask"
 if command -v install >/dev/null 2>&1; then
   install -m 0755 "$SRC_BIN" "$DEST" 2>/dev/null || die "无法安装到 ${DEST}（请检查目录权限）"
 else
@@ -153,7 +153,7 @@ fi
 chmod +x "$DEST" || die "无法设置可执行权限: ${DEST}"
 ok "已安装可执行文件 → ${DEST}"
 
-# Run `oc-nl version` when the installed binary is runnable.
+# Run `zask version` when the installed binary is runnable.
 if VERSION_OUT="$("$DEST" version 2>/dev/null)"; then
   if [[ -n "$VERSION_OUT" ]]; then
     ok "版本检查: ${VERSION_OUT}"
@@ -161,7 +161,7 @@ if VERSION_OUT="$("$DEST" version 2>/dev/null)"; then
     ok "可执行文件可以正常运行"
   fi
 else
-  warn "已安装，但运行 oc-nl version 失败（可能是架构不匹配或系统缺少运行环境）"
+  warn "已安装，但运行 zask version 失败（可能是架构不匹配或系统缺少运行环境）"
 fi
 
 # Warn if the install directory is not on PATH.
@@ -178,11 +178,11 @@ esac
 OMZ_DIR="${HOME}/.oh-my-zsh"
 PLUGIN_DEST=""
 if [[ -d "$OMZ_DIR" ]]; then
-  PLUGIN_DIR="${OMZ_DIR}/custom/plugins/oc-nl"
-  PLUGIN_DEST="${PLUGIN_DIR}/oc-nl.plugin.zsh"
+  PLUGIN_DIR="${OMZ_DIR}/custom/plugins/zask"
+  PLUGIN_DEST="${PLUGIN_DIR}/zask.plugin.zsh"
   LOCAL_PLUGIN=""
-  if [[ -n "$SCRIPT_DIR" && -f "${SCRIPT_DIR}/plugin/oc-nl.plugin.zsh" ]]; then
-    LOCAL_PLUGIN="${SCRIPT_DIR}/plugin/oc-nl.plugin.zsh"
+  if [[ -n "$SCRIPT_DIR" && -f "${SCRIPT_DIR}/plugin/zask.plugin.zsh" ]]; then
+    LOCAL_PLUGIN="${SCRIPT_DIR}/plugin/zask.plugin.zsh"
   fi
 
   mkdir -p "$PLUGIN_DIR" || die "无法创建 OMZ 插件目录: ${PLUGIN_DIR}"
@@ -190,7 +190,7 @@ if [[ -d "$OMZ_DIR" ]]; then
     cp "$LOCAL_PLUGIN" "$PLUGIN_DEST" || die "无法复制 OMZ 插件到: ${PLUGIN_DEST}"
     ok "已安装 Oh My Zsh 插件（来自本地仓库）→ ${PLUGIN_DEST}"
   else
-    PLUGIN_URL="https://raw.githubusercontent.com/${REPO}/main/plugin/oc-nl.plugin.zsh"
+    PLUGIN_URL="https://raw.githubusercontent.com/${REPO}/main/plugin/zask.plugin.zsh"
     info "未找到本地插件文件（可能通过管道运行），正在下载: ${PLUGIN_URL}"
     if ! download_file "$PLUGIN_URL" "$PLUGIN_DEST" || [[ ! -s "$PLUGIN_DEST" ]]; then
       rm -f "$PLUGIN_DEST"
@@ -206,18 +206,18 @@ fi
 # ---------- ~/.zshrc hint / optional patch ----------
 ZSHRC="${HOME}/.zshrc"
 if [[ ! -f "$ZSHRC" ]]; then
-  warn "未找到 ~/.zshrc：请确认已安装 zsh 与 Oh My Zsh，并在 ~/.zshrc 的 plugins=(...) 中加入 oc-nl"
-elif grep -q 'oc-nl' "$ZSHRC"; then
-  ok "~/.zshrc 已包含 oc-nl 相关配置"
+  warn "未找到 ~/.zshrc：请确认已安装 zsh 与 Oh My Zsh，并在 ~/.zshrc 的 plugins=(...) 中加入 zask"
+elif grep -q 'zask' "$ZSHRC"; then
+  ok "~/.zshrc 已包含 zask 相关配置"
 elif [[ "$PATCH_ZSHRC" == "1" ]]; then
   if ! command -v python3 >/dev/null 2>&1; then
-    warn "已设置 OC_NL_PATCH_ZSHRC=1，但未找到 python3，未自动修改 ~/.zshrc"
-    info "请手动在 ~/.zshrc 的 plugins=(...) 中加入 oc-nl，然后执行: exec zsh"
+    warn "已设置 ZASK_PATCH_ZSHRC=1，但未找到 python3，未自动修改 ~/.zshrc"
+    info "请手动在 ~/.zshrc 的 plugins=(...) 中加入 zask，然后执行: exec zsh"
   else
-    BACKUP="${ZSHRC}.oc-nl.bak"
+    BACKUP="${ZSHRC}.zask.bak"
     if ! cp "$ZSHRC" "$BACKUP"; then
       warn "无法备份 ~/.zshrc 到 ${BACKUP}，未自动修改"
-      info "请手动在 ~/.zshrc 的 plugins=(...) 中加入 oc-nl，然后执行: exec zsh"
+      info "请手动在 ~/.zshrc 的 plugins=(...) 中加入 zask，然后执行: exec zsh"
     else
       set +e
       python3 - "$ZSHRC" <<'PY'
@@ -267,17 +267,17 @@ if i >= len(text) or text[i] != ")":
 
 close_idx = i
 inner = text[open_idx + 1:close_idx]
-if re.search(r"(?<![A-Za-z0-9_-])oc-nl(?![A-Za-z0-9_-])", inner):
+if re.search(r"(?<![A-Za-z0-9_-])zask(?![A-Za-z0-9_-])", inner):
     sys.exit(0)
 
 if "\n" not in inner:
     stripped = inner.strip()
     if not stripped:
-        new_inner = "oc-nl"
+        new_inner = "zask"
     else:
         lead = inner[: len(inner) - len(inner.lstrip())]
         trail = inner[len(inner.rstrip()):]
-        new_inner = lead + stripped + " oc-nl" + trail
+        new_inner = lead + stripped + " zask" + trail
     new_text = text[: open_idx + 1] + new_inner + text[close_idx:]
 else:
     line_start = text.rfind("\n", open_idx, close_idx) + 1
@@ -291,10 +291,10 @@ else:
                 break
         if item_indent is None:
             item_indent = close_indent + "  "
-        new_text = text[:line_start] + item_indent + "oc-nl\n" + text[line_start:]
+        new_text = text[:line_start] + item_indent + "zask\n" + text[line_start:]
     else:
         sep = "" if text[close_idx - 1].isspace() else " "
-        new_text = text[:close_idx] + sep + "oc-nl" + text[close_idx:]
+        new_text = text[:close_idx] + sep + "zask" + text[close_idx:]
 
 with open(path, "w", encoding="utf-8", errors="surrogateescape") as fh:
     fh.write(new_text)
@@ -302,29 +302,29 @@ PY
       PY_RC=$?
       set -e
       if [[ $PY_RC -eq 0 ]]; then
-        ok "已把 oc-nl 加入 ~/.zshrc 的 plugins=(...)（备份: ${BACKUP}）"
+        ok "已把 zask 加入 ~/.zshrc 的 plugins=(...)（备份: ${BACKUP}）"
       elif [[ $PY_RC -eq 2 ]]; then
         warn "未在 ~/.zshrc 找到 plugins=(...) 行，未自动修改（原文件已备份到 ${BACKUP}）"
-        info "请手动在 ~/.zshrc 的 plugins=(...) 中加入 oc-nl，然后执行: exec zsh"
+        info "请手动在 ~/.zshrc 的 plugins=(...) 中加入 zask，然后执行: exec zsh"
       else
-        warn "自动修改 ~/.zshrc 失败（退出码 ${PY_RC}），请手动加入 oc-nl（备份: ${BACKUP}）"
+        warn "自动修改 ~/.zshrc 失败（退出码 ${PY_RC}），请手动加入 zask（备份: ${BACKUP}）"
       fi
     fi
   fi
 else
-  warn "~/.zshrc 中还没有启用 oc-nl 插件"
+  warn "~/.zshrc 中还没有启用 zask 插件"
   if [[ -d "$OMZ_DIR" ]]; then
-    info "请编辑 ~/.zshrc，在 plugins=(...) 中加入 oc-nl，例如：plugins=(git oc-nl)"
+    info "请编辑 ~/.zshrc，在 plugins=(...) 中加入 zask，例如：plugins=(git zask)"
     info "然后执行: exec zsh"
-    info "也可以重跑安装脚本并设置 OC_NL_PATCH_ZSHRC=1，让脚本自动安全地修改。"
+    info "也可以重跑安装脚本并设置 ZASK_PATCH_ZSHRC=1，让脚本自动安全地修改。"
   else
-    info "检测到 ~/.zshrc 但未检测到 Oh My Zsh；oc-nl 插件依赖 OMZ，请先安装 Oh My Zsh。"
+    info "检测到 ~/.zshrc 但未检测到 Oh My Zsh；zask 插件依赖 OMZ，请先安装 Oh My Zsh。"
   fi
 fi
 
 # ---------- Done ----------
 printf '\n'
-printf '%s▌%s %s%s✓ oc-nl 安装完成%s\n' "$C_BRAND" "$C_RESET" "$C_BOLD" "$C_GREEN" "$C_RESET"
+printf '%s▌%s %s%s✓ zask 安装完成%s\n' "$C_BRAND" "$C_RESET" "$C_BOLD" "$C_GREEN" "$C_RESET"
 printf '%s│%s %s可执行文件%s  %s\n' "$C_DIM" "$C_RESET" "$C_DIM" "$C_RESET" "$DEST"
 if [[ -n "$PLUGIN_DEST" ]]; then
   printf '%s│%s %sOMZ 插件  %s  %s\n' "$C_DIM" "$C_RESET" "$C_DIM" "$C_RESET" "$PLUGIN_DEST"
@@ -332,7 +332,7 @@ fi
 printf '%s│%s\n' "$C_DIM" "$C_RESET"
 printf '%s│%s %s下一步%s\n' "$C_DIM" "$C_RESET" "$C_BOLD" "$C_RESET"
 printf '%s│%s   1. %sexec zsh%s        %s# 重新加载 zsh（或打开新终端）%s\n' "$C_DIM" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
-printf '%s│%s   2. %soc-nl setup%s     %s# 首次配置向导（已完成可跳过）%s\n' "$C_DIM" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
-printf '%s│%s   3. %soc-nl web%s       %s# 打开本地 Web 配置台%s\n' "$C_DIM" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
+printf '%s│%s   2. %szask setup%s     %s# 首次配置向导（已完成可跳过）%s\n' "$C_DIM" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
+printf '%s│%s   3. %szask web%s       %s# 打开本地 Web 配置台%s\n' "$C_DIM" "$C_RESET" "$C_BOLD" "$C_RESET" "$C_DIM" "$C_RESET"
 printf '%s│%s\n' "$C_DIM" "$C_RESET"
 printf '%s│%s %s直接输入一句自然语言试试；高风险命令会先确认；命令失败后输入 fix 排错。%s\n' "$C_DIM" "$C_RESET" "$C_DIM" "$C_RESET"

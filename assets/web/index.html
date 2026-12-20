@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>oc-nl · 墨线终端任务手账</title>
+  <title>zask · 墨线终端任务手账</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -22,10 +22,10 @@
           </svg>
         </div>
         <div class="brand-text">
-          <h1>oc-nl</h1>
+          <h1>zask</h1>
           <p class="brand-sub">墨线终端任务手账</p>
         </div>
-        <div class="stamp vermilion-stamp">OC-NL<br>CONFIG</div>
+        <div class="stamp vermilion-stamp">ZASK<br>CONFIG</div>
       </div>
       <p class="tagline">零登录 · 免费模型 · 本地配置台</p>
 
@@ -106,7 +106,7 @@
           <div class="hero-copy">
             <div class="section-cap"><span class="cap-tag">01 / OVERVIEW</span><span>操作台概览</span></div>
             <h2 class="hero-title">把自然语言，<span class="marker">墨水一划</span>直接做完。</h2>
-            <p class="hero-lead">在终端直接说一句需求，oc-nl 会多步执行命令、读取真实输出直到完成；同一终端保留会话记忆与当前目录，高风险命令先确认。在这里管理模型、提示词与触发词，改完记得按右上角的<strong>保存配置</strong>。</p>
+            <p class="hero-lead">在终端直接说一句需求，zask 会多步执行命令、读取真实输出直到完成；同一终端保留会话记忆与当前目录，高风险命令先确认。在这里管理模型、提示词与触发词，改完记得按右上角的<strong>保存配置</strong>。</p>
             <div class="meta-chips">
               <span class="meta-chip">版本 <b id="metaVersion">—</b></span>
               <span class="meta-chip">配置 <b id="metaConfigPath" class="mono">—</b></span>
@@ -143,8 +143,8 @@
           <div class="quick-grid">
             <label class="switch-row" for="enabledSwitch">
               <span>
-                <strong>启用 oc-nl 代理</strong>
-                <small>关闭后终端里的自然语言不再交给 oc-nl 执行</small>
+                <strong>启用 zask 代理</strong>
+                <small>关闭后终端里的自然语言不再交给 zask 执行</small>
               </span>
               <span class="switch">
                 <input type="checkbox" id="enabledSwitch">
@@ -244,7 +244,7 @@
           <div class="panel-head">
             <div>
               <h2 class="panel-title">任务代理模板 <small>agent_system</small></h2>
-              <p class="panel-desc">终端输入自然语言时的主模板：模型每步只返回一个 JSON 动作（执行命令或结束），由 <code>oc-nl agent</code> 直接执行并回传真实输出。占位符由代码替换，请保留 JSON 协议说明。</p>
+              <p class="panel-desc">终端输入自然语言时的主模板：模型每步只返回一个 JSON 动作（执行命令或结束），由 <code>zask agent</code> 直接执行并回传真实输出。占位符由代码替换，请保留 JSON 协议说明。</p>
             </div>
             <button class="ink-btn ink-btn-ghost" id="agentResetBtn" type="button">恢复默认</button>
           </div>
@@ -260,7 +260,7 @@
           <div class="panel-head">
             <div>
               <h2 class="panel-title">命令生成模板 <small>cmd_system</small></h2>
-              <p class="panel-desc">低层 <code>oc-nl query --mode cmd</code> 与 Web 测试台使用的单步命令生成模板。</p>
+              <p class="panel-desc">低层 <code>zask query --mode cmd</code> 与 Web 测试台使用的单步命令生成模板。</p>
             </div>
             <button class="ink-btn ink-btn-ghost" id="cmdResetBtn" type="button">恢复默认</button>
           </div>
@@ -276,7 +276,7 @@
           <div class="panel-head">
             <div>
               <h2 class="panel-title">报错修复模板 <small>fix_system</small></h2>
-              <p class="panel-desc">低层 <code>oc-nl query --mode fix</code> 与 Web 测试台使用的单步修复模板（终端里的 <code>fix</code> 命令走多步代理 <code>agent --mode fix</code>）。</p>
+              <p class="panel-desc">低层 <code>zask query --mode fix</code> 与 Web 测试台使用的单步修复模板（终端里的 <code>fix</code> 命令走多步代理 <code>agent --mode fix</code>）。</p>
             </div>
             <button class="ink-btn ink-btn-ghost" id="fixResetBtn" type="button">恢复默认</button>
           </div>
@@ -339,7 +339,7 @@
           <div class="panel-head">
             <div>
               <h2 class="panel-title">规则试跑 <small>Live check</small></h2>
-              <p class="panel-desc">用当前（未保存也可）的触发规则预演：这条自然语言输入会不会交给 oc-nl 代理处理？</p>
+              <p class="panel-desc">用当前（未保存也可）的触发规则预演：这条自然语言输入会不会交给 zask 代理处理？</p>
             </div>
             <span class="ink-pill">POST /api/triggers/check</span>
           </div>
@@ -472,13 +472,13 @@
         <div class="two-col">
           <div class="panel manga-panel about-card">
             <div class="tape tape-top" aria-hidden="true"></div>
-            <h2 class="panel-title">oc-nl · 墨线终端任务手账</h2>
+            <h2 class="panel-title">zask · 墨线终端任务手账</h2>
             <p class="panel-desc">让自然语言直接在终端里完成任务：免费模型自动多步执行命令、读取真实输出；同一终端保留会话记忆与 cwd；高风险命令先确认。无账号、无云端配置、无遥测。</p>
             <dl class="kv-list">
               <div><dt>版本</dt><dd id="aboutVersion">—</dd></div>
               <div><dt>二进制</dt><dd id="aboutBinary" class="mono">—</dd></div>
               <div><dt>配置文件</dt><dd id="aboutPath" class="mono">—</dd></div>
-              <div><dt>仓库</dt><dd class="mono">github.com/revelune/oc-nl</dd></div>
+              <div><dt>仓库</dt><dd class="mono">github.com/revelune/zask</dd></div>
               <div><dt>模型来源</dt><dd id="aboutModelSource">—</dd></div>
             </dl>
           </div>
@@ -510,12 +510,12 @@
           </div>
           <div class="cmd-grid">
             <div class="cmd-item"><code>查看占用 8080 端口的进程</code><span>直接输入自然语言，多步执行直到完成</span></div>
-            <div class="cmd-item"><code>oc-nl setup</code><span>首次配置向导（OOBE TUI）</span></div>
-            <div class="cmd-item"><code>oc-nl web</code><span>启动本配置台（默认自动打开浏览器）</span></div>
-            <div class="cmd-item"><code>oc-nl on</code><span>开启自然语言代理</span></div>
-            <div class="cmd-item"><code>oc-nl off</code><span>临时关闭自然语言代理</span></div>
-            <div class="cmd-item"><code>oc-nl status</code><span>查看当前开关、模型与配置路径</span></div>
-            <div class="cmd-item"><code>oc-nl agent "把日志按日期归档"</code><span>不开插件也能直接多步执行任务</span></div>
+            <div class="cmd-item"><code>zask setup</code><span>首次配置向导（OOBE TUI）</span></div>
+            <div class="cmd-item"><code>zask web</code><span>启动本配置台（默认自动打开浏览器）</span></div>
+            <div class="cmd-item"><code>zask on</code><span>开启自然语言代理</span></div>
+            <div class="cmd-item"><code>zask off</code><span>临时关闭自然语言代理</span></div>
+            <div class="cmd-item"><code>zask status</code><span>查看当前开关、模型与配置路径</span></div>
+            <div class="cmd-item"><code>zask agent "把日志按日期归档"</code><span>不开插件也能直接多步执行任务</span></div>
             <div class="cmd-item"><code>fix 提示找不到命令</code><span>直接在当前终端排查并修复上一条失败命令</span></div>
           </div>
         </div>

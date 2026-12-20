@@ -1,4 +1,4 @@
-//! OOBE (out-of-box experience) TUI wizard for `oc-nl setup`.
+//! OOBE (out-of-box experience) TUI wizard for `zask setup`.
 
 pub mod app;
 pub mod canvas;
@@ -97,7 +97,7 @@ fn event_loop() -> io::Result<()> {
     drop(guard);
     if result.is_ok() && app.saved {
         println!(
-            "oc-nl 配置已保存 → {}",
+            "zask 配置已保存 → {}",
             self::app::display_path(&crate::config::config_path())
         );
         println!("提示：在新终端或执行 exec zsh 后，直接输入自然语言即可使用。");
@@ -122,15 +122,15 @@ pub fn run_setup() -> i32 {
         return 0;
     }
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
-        eprintln!("oc-nl setup 需要交互式终端 (TTY)。");
-        eprintln!("非交互环境可运行 `oc-nl setup --yes` 写入默认配置，或直接使用 `oc-nl web`。");
+        eprintln!("zask setup 需要交互式终端 (TTY)。");
+        eprintln!("非交互环境可运行 `zask setup --yes` 写入默认配置，或直接使用 `zask web`。");
         return 2;
     }
     install_panic_hook();
     match event_loop() {
         Ok(()) => 0,
         Err(e) => {
-            eprintln!("oc-nl setup 异常退出: {}", e);
+            eprintln!("zask setup 异常退出: {}", e);
             1
         }
     }

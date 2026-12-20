@@ -50,24 +50,24 @@ jobs:
       - name: Package release archive
         run: |
           set -euo pipefail
-          BIN="target/${{ matrix.target }}/release/oc-nl"
+          BIN="target/${{ matrix.target }}/release/zask"
           if [ ! -f "$BIN" ]; then
             echo "binary not found at $BIN"
-            find target -maxdepth 4 -name 'oc-nl' -type f || true
+            find target -maxdepth 4 -name 'zask' -type f || true
             exit 1
           fi
           mkdir -p dist
-          cp "$BIN" dist/oc-nl
-          (strip dist/oc-nl 2>/dev/null || true)
-          chmod +x dist/oc-nl
-          tar -czf "oc-nl-${{ matrix.target }}.tar.gz" -C dist oc-nl
-          ls -lh "oc-nl-${{ matrix.target }}.tar.gz"
+          cp "$BIN" dist/zask
+          (strip dist/zask 2>/dev/null || true)
+          chmod +x dist/zask
+          tar -czf "zask-${{ matrix.target }}.tar.gz" -C dist zask
+          ls -lh "zask-${{ matrix.target }}.tar.gz"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: oc-nl-${{ matrix.target }}
-          path: oc-nl-${{ matrix.target }}.tar.gz
+          name: zask-${{ matrix.target }}
+          path: zask-${{ matrix.target }}.tar.gz
           if-no-files-found: error
 
   release:

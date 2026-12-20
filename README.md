@@ -1,28 +1,28 @@
-# oc-nl · 墨线手账 — 终端自然语言任务代理
+# zask · 墨线手账 — 终端自然语言任务代理
 
-> 说一句自然语言，oc-nl 让免费模型在当前终端直接多步执行命令、读取真实输出直到完成；同一终端保留会话记忆与 cwd；`rm`、`sudo` 等高风险操作先确认；命令翻车时输入 `fix` 直接排错修复。
+> 说一句自然语言，zask 让免费模型在当前终端直接多步执行命令、读取真实输出直到完成；同一终端保留会话记忆与 cwd；`rm`、`sudo` 等高风险操作先确认；命令翻车时输入 `fix` 直接排错修复。
 
-**oc-nl** 是一个由 **OpenCode 推理网关** 驱动的 zsh 插件与命令行工具，核心使用 **Rust** 编写，附带 **Oh My Zsh 插件**、**OOBE 首次配置 TUI** 和 **本地 Web 配置台**。
+**zask** 是一个由 **OpenCode 推理网关** 驱动的 zsh 插件与命令行工具，核心使用 **Rust** 编写，附带 **Oh My Zsh 插件**、**OOBE 首次配置 TUI** 和 **本地 Web 配置台**。
 
 - 直连推理网关：默认 `https://opencode.ai/inference/openai/v1`
 - 免费模型、零登录：默认 API Key 为 `public`，**不需要**真实 API Key
 - **不需要**在本地运行 `opencode` 服务
-- 自然语言直接作为任务需求交给 agent：模型按步骤规划动作，oc-nl 在**当前终端**执行命令并把真实输出反馈给模型，直到任务完成或达到步数上限
+- 自然语言直接作为任务需求交给 agent：模型按步骤规划动作，zask 在**当前终端**执行命令并把真实输出反馈给模型，直到任务完成或达到步数上限
 - 每个交互终端有独立会话记忆，cwd 变更会跨步骤、跨调用同步回当前 zsh；高风险命令在执行前通过 `/dev/tty` 交互确认
 
 ---
 
 ## 功能特性
 
-- **自然语言直接多步执行（agent 模式）**：输入中文或英文需求，模型逐步返回 `run` / `done` 动作，oc-nl 在当前终端执行命令、实时输出并回传结果，循环推进直到完成；默认最多 8 步，可用 `--max-steps` 或 `OC_NL_MAX_STEPS` 调整（限制在 1–20）。
-- **同一终端会话记忆**：每个终端默认独立会话 ID（`OC_NL_SESSION_ID=ocnl-$$`），会话保存在 `~/.local/state/oc-nl/sessions/<id>.json`（目录 `0700`、文件 `0600`）；单会话保留最近 30 轮，全局保留最近 80 个会话文件，模型会拿到最近对话、命令与真实输出作为上下文。
+- **自然语言直接多步执行（agent 模式）**：输入中文或英文需求，模型逐步返回 `run` / `done` 动作，zask 在当前终端执行命令、实时输出并回传结果，循环推进直到完成；默认最多 8 步，可用 `--max-steps` 或 `ZASK_MAX_STEPS` 调整（限制在 1–20）。
+- **同一终端会话记忆**：每个终端默认独立会话 ID（`ZASK_SESSION_ID=zask-$$`），会话保存在 `~/.local/state/zask/sessions/<id>.json`（目录 `0700`、文件 `0600`）；单会话保留最近 30 轮，全局保留最近 80 个会话文件，模型会拿到最近对话、命令与真实输出作为上下文。
 - **cwd 跨步与跨调用同步**：每条执行命令结束后记录新的 `pwd`，后续步骤在该目录执行；任务结束时通过 `--cwd-file` 把最终目录交回 zsh 插件，插件自动 `cd` 到该目录并打印切换提示。
 - **高风险命令确认**：agent 执行命令前会检测 `sudo`、`rm`、磁盘操作、关机重启、危险权限、强制 Git 操作、`kill -9`、`systemctl`、防火墙、用户管理、管道执行下载内容、写入系统关键路径、Docker/K8s 删除、发布/删除版本、下载即执行等高风险模式；交互提示 `y` 仅本次执行 / `a` 本任务后续高风险都执行 / `n` 拒绝，非 TTY 默认拒绝，`--yes` 可跳过确认。
 - **`fix` 直接排查修复**：上一条命令失败后输入 `fix [补充说明]`，直接以 `fix` 模式启动 agent，携带上一条命令、退出码、cwd 与说明，在当前终端排查、修复并执行后续步骤，而不是只给出一条修复命令。
 - **智能触发判定**：行首单行输入只有在符合中文、英文词数等条件且首词不是已知命令/路径时才拦截；可用忽略前缀、行首反斜杠跳过。
 - **主模型 + 替补队列与 429 自动切换**：默认 DeepSeek V4.1 Flash Free，遇到 429 限流、额度不足、模型不可用、空响应或 `query` 输出无法解析时自动按 `fallback` 顺序切换下一个模型，并给出中文错误提示。
 - **免费模型目录**：内置 10 个 OpenCode 免费模型，可离线查看与切换。
-- **OOBE 首次配置 TUI**：交互式终端首次加载且无配置文件时自动拉起，也可随时运行 `oc-nl setup`。
+- **OOBE 首次配置 TUI**：交互式终端首次加载且无配置文件时自动拉起，也可随时运行 `zask setup`。
 - **本地 Web 配置台**：墨线手账风格的图形界面，可视化编辑模型、提示词、触发规则，带测试台、触发试算、请求日志、配置导出/导入与重置。
 - **请求日志**：本地记录每次调用的时间、模式、模型、耗时、成功与否和请求预览。
 - **灵活配置**：支持 TOML 配置文件、环境变量覆盖、旧 `agy-nl` 名称与 `AGY_NL_*` 环境变量兼容。
@@ -36,43 +36,43 @@
 ### 方式一：一键安装脚本
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/revelune/oc-nl/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/revelune/zask/main/install.sh | bash
 ```
 
 脚本会：
 
-1. 识别系统与架构，下载对应的 Release 压缩包（`oc-nl-x86_64-unknown-linux-musl.tar.gz` 或 `oc-nl-aarch64-unknown-linux-musl.tar.gz`）。
-2. 校验压缩包中包含 `oc-nl`，安装到 `~/.local/bin/oc-nl` 并赋予可执行权限。
-3. 运行 `oc-nl version` 做一次版本检查。
-4. 如果存在 `~/.oh-my-zsh`，安装 OMZ 插件到 `~/.oh-my-zsh/custom/plugins/oc-nl/oc-nl.plugin.zsh`（本地仓库运行脚本时优先复制本地 `plugin/oc-nl.plugin.zsh`，通过管道运行时从 GitHub 下载）。
-5. 检查 `~/.zshrc` 是否已启用 `oc-nl`；默认只给出提示，不自动改文件。设置 `OC_NL_PATCH_ZSHRC=1` 时会用 `python3` 安全地修改 `plugins=(...)` 并先备份为 `~/.zshrc.oc-nl.bak`。
+1. 识别系统与架构，下载对应的 Release 压缩包（`zask-x86_64-unknown-linux-musl.tar.gz` 或 `zask-aarch64-unknown-linux-musl.tar.gz`）。
+2. 校验压缩包中包含 `zask`，安装到 `~/.local/bin/zask` 并赋予可执行权限。
+3. 运行 `zask version` 做一次版本检查。
+4. 如果存在 `~/.oh-my-zsh`，安装 OMZ 插件到 `~/.oh-my-zsh/custom/plugins/zask/zask.plugin.zsh`（本地仓库运行脚本时优先复制本地 `plugin/zask.plugin.zsh`，通过管道运行时从 GitHub 下载）。
+5. 检查 `~/.zshrc` 是否已启用 `zask`；默认只给出提示，不自动改文件。设置 `ZASK_PATCH_ZSHRC=1` 时会用 `python3` 安全地修改 `plugins=(...)` 并先备份为 `~/.zshrc.zask.bak`。
 
 安装脚本支持以下环境变量：
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `OC_NL_VERSION` | `latest` | 要安装的 Release 版本，例如 `v0.1.0` |
-| `OC_NL_INSTALL_DIR` | `$HOME/.local/bin` | 二进制安装目录 |
-| `OC_NL_REPO` | `revelune/oc-nl` | GitHub 仓库（`owner/repo`） |
-| `OC_NL_PATCH_ZSHRC` | `0`（未设置） | 设为 `1` 时，用 `python3` 把 `oc-nl` 加入 `~/.zshrc` 的 `plugins=(...)`，并先备份为 `~/.zshrc.oc-nl.bak` |
+| `ZASK_VERSION` | `latest` | 要安装的 Release 版本，例如 `v0.1.0` |
+| `ZASK_INSTALL_DIR` | `$HOME/.local/bin` | 二进制安装目录 |
+| `ZASK_REPO` | `revelune/zask` | GitHub 仓库（`owner/repo`） |
+| `ZASK_PATCH_ZSHRC` | `0`（未设置） | 设为 `1` 时，用 `python3` 把 `zask` 加入 `~/.zshrc` 的 `plugins=(...)`，并先备份为 `~/.zshrc.zask.bak` |
 
 示例：安装指定版本并自动修改 `.zshrc`：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/revelune/oc-nl/main/install.sh \
-  | OC_NL_VERSION=v0.1.0 OC_NL_PATCH_ZSHRC=1 bash
+curl -fsSL https://raw.githubusercontent.com/revelune/zask/main/install.sh \
+  | ZASK_VERSION=v0.1.0 ZASK_PATCH_ZSHRC=1 bash
 ```
 
 ### 方式二：手动下载 Release 资产
 
 ```bash
-# x86_64 机器；aarch64 请把文件名换成 oc-nl-aarch64-unknown-linux-musl.tar.gz
-curl -fL -o oc-nl.tar.gz \
-  https://github.com/revelune/oc-nl/releases/latest/download/oc-nl-x86_64-unknown-linux-musl.tar.gz
-tar -xzf oc-nl.tar.gz
+# x86_64 机器；aarch64 请把文件名换成 zask-aarch64-unknown-linux-musl.tar.gz
+curl -fL -o zask.tar.gz \
+  https://github.com/revelune/zask/releases/latest/download/zask-x86_64-unknown-linux-musl.tar.gz
+tar -xzf zask.tar.gz
 mkdir -p ~/.local/bin
-install -m 0755 oc-nl ~/.local/bin/oc-nl
-oc-nl version
+install -m 0755 zask ~/.local/bin/zask
+zask version
 ```
 
 请确保 `~/.local/bin` 在 `PATH` 中。
@@ -82,14 +82,14 @@ oc-nl version
 一键安装脚本在检测到 `~/.oh-my-zsh` 时已经复制好插件。手动安装时：
 
 ```bash
-mkdir -p ~/.oh-my-zsh/custom/plugins/oc-nl
-cp plugin/oc-nl.plugin.zsh ~/.oh-my-zsh/custom/plugins/oc-nl/oc-nl.plugin.zsh
+mkdir -p ~/.oh-my-zsh/custom/plugins/zask
+cp plugin/zask.plugin.zsh ~/.oh-my-zsh/custom/plugins/zask/zask.plugin.zsh
 ```
 
-然后在 `~/.zshrc` 的 `plugins=(...)` 中加入 `oc-nl`：
+然后在 `~/.zshrc` 的 `plugins=(...)` 中加入 `zask`：
 
 ```zsh
-plugins=(git oc-nl)
+plugins=(git zask)
 ```
 
 重新加载 zsh：
@@ -98,11 +98,11 @@ plugins=(git oc-nl)
 exec zsh
 ```
 
-> 插件会优先使用 `OC_NL_BIN`，否则依次尝试 `$HOME/.local/bin/oc-nl` 与 `PATH` 中的 `oc-nl`。如果找不到二进制，插件会尝试用 `curl` 自动下载当前架构的 Release 到目标路径；设置 `OC_NL_NO_DOWNLOAD=1` 可禁用自动下载，`OC_NL_BIN` 可显式指定二进制路径，`OC_NL_DOWNLOAD_BASE` 可覆盖下载基准地址。
+> 插件会优先使用 `ZASK_BIN`，否则依次尝试 `$HOME/.local/bin/zask` 与 `PATH` 中的 `zask`。如果找不到二进制，插件会尝试用 `curl` 自动下载当前架构的 Release 到目标路径；设置 `ZASK_NO_DOWNLOAD=1` 可禁用自动下载，`ZASK_BIN` 可显式指定二进制路径，`ZASK_DOWNLOAD_BASE` 可覆盖下载基准地址。
 
 ### 首次使用：自动 OOBE
 
-当插件在**交互式 TTY** 中加载，且 `oc-nl setup-status` 判定尚未创建配置文件时，会自动启动 `oc-nl setup` 的 OOBE 配置向导（全屏 TUI）。向导共 5 步：
+当插件在**交互式 TTY** 中加载，且 `zask setup-status` 判定尚未创建配置文件时，会自动启动 `zask setup` 的 OOBE 配置向导（全屏 TUI）。向导共 5 步：
 
 1. 欢迎与检查（配置路径、目录权限、网关、模型链、zsh 集成）
 2. 模型与网关（主模型、备用模型队列、Base URL、API Key、effort、超时）
@@ -110,20 +110,20 @@ exec zsh
 4. 触发规则（中文拦截、英文最小词数、忽略前缀）
 5. 完成（保存配置并显示摘要）
 
-- 手动启动向导：`oc-nl setup`
-- 非交互环境写入默认配置：`oc-nl setup --yes`（若配置已存在则保持不变）
-- 跳过自动 OOBE：设置 `OC_NL_NO_OOBE=1`
-- 检查是否已配置：`command oc-nl setup-status`（或直接运行二进制；退出码 `0` 表示配置文件已存在，`1` 表示尚未配置）
+- 手动启动向导：`zask setup`
+- 非交互环境写入默认配置：`zask setup --yes`（若配置已存在则保持不变）
+- 跳过自动 OOBE：设置 `ZASK_NO_OOBE=1`
+- 检查是否已配置：`command zask setup-status`（或直接运行二进制；退出码 `0` 表示配置文件已存在，`1` 表示尚未配置）
 
-配置文件默认保存在 `~/.config/oc-nl/config.toml`（权限 `0600`）。
+配置文件默认保存在 `~/.config/zask/config.toml`（权限 `0600`）。
 
 ### 从旧内联实现迁移
 
 如果你曾在 `~/.zshrc` 中直接粘贴过旧版内联实现（旧函数、旧 ZLE 钩子或旧的“自然语言→命令”块），请：
 
-1. 删除 `~/.zshrc` 中那一整段旧内联实现，只保留 `plugins=(... oc-nl)` 加载本仓库的 OMZ 插件；
-2. 本仓库的 `install.sh` **不会自动删除**旧内联块，且因为旧块中也可能出现 `oc-nl` 字样，脚本可能误判“已启用”而跳过自动修补，请人工确认；
-3. 执行 `exec zsh`，再运行 `oc-nl doctor` 检查插件文件、`zshrc` 集成与会话目录。
+1. 删除 `~/.zshrc` 中那一整段旧内联实现，只保留 `plugins=(... zask)` 加载本仓库的 OMZ 插件；
+2. 本仓库的 `install.sh` **不会自动删除**旧内联块，且因为旧块中也可能出现 `zask` 字样，脚本可能误判“已启用”而跳过自动修补，请人工确认；
+3. 执行 `exec zsh`，再运行 `zask doctor` 检查插件文件、`zshrc` 集成与会话目录。
 
 ---
 
@@ -142,20 +142,20 @@ exec zsh
 流程如下：
 
 1. 插件判定为自然语言并拦截本次回车；
-2. 终端打印需求、会话 ID 与当前目录，调用 `oc-nl agent`；
-3. 模型返回下一步动作，oc-nl 直接在当前终端执行命令，命令的 stdout/stderr 实时显示，退出码与真实输出回传给模型；
+2. 终端打印需求、会话 ID 与当前目录，调用 `zask agent`；
+3. 模型返回下一步动作，zask 直接在当前终端执行命令，命令的 stdout/stderr 实时显示，退出码与真实输出回传给模型；
 4. 模型继续下一步或给出最终结果，直到任务完成或达到最大步数；
-5. 如果执行过程中 `cd` 到了其他目录，任务结束后当前终端会自动切到最终目录并打印 `oc-nl: 当前目录已切换 → ...`。
+5. 如果执行过程中 `cd` 到了其他目录，任务结束后当前终端会自动切到最终目录并打印 `zask: 当前目录已切换 → ...`。
 
 英文短句同样可以，例如 `please list files in this directory`（首词 `please` 不是已知命令，满足英文词数与字符规则；像 `find large files` 这种首词是真实命令的输入会直接交给 shell 执行）。
 
-同一终端里继续输入追问即可延续上下文，例如“只看 LISTEN 状态的”“把刚才的结果保存到文件”，agent 会带着本终端最近会话记忆继续执行；新开终端默认获得新的 `OC_NL_SESSION_ID=ocnl-$$`，会话互不串话。
+同一终端里继续输入追问即可延续上下文，例如“只看 LISTEN 状态的”“把刚才的结果保存到文件”，agent 会带着本终端最近会话记忆继续执行；新开终端默认获得新的 `ZASK_SESSION_ID=zask-$$`，会话互不串话。
 
 多步任务运行中：
 
 - 进度、意图、命令和退出码会实时输出；任务结束时打印 `✓` 或 `✗` 及模型/步数/耗时；
 - 已执行步骤的副作用不会因为后续失败而回滚；
-- 按 `Ctrl+C` 可中断当前前台 `oc-nl` 进程并回到提示符；单条命令还受独立超时保护（默认 180 秒，可用 `OC_NL_CMD_TIMEOUT` 调整，超时会终止该命令的整个进程组）；
+- 按 `Ctrl+C` 可中断当前前台 `zask` 进程并回到提示符；单条命令还受独立超时保护（默认 180 秒，可用 `ZASK_CMD_TIMEOUT` 调整，超时会终止该命令的整个进程组）；
 - 被拦截的自然语言原句会进入 zsh 历史记录，内部执行函数名不会污染历史。
 
 ### 上一条命令排错：`fix`
@@ -172,60 +172,60 @@ fix 提示 ModuleNotFoundError，先检查虚拟环境和依赖
 - 直接在当前终端启动 agent（`--mode=fix`）排查、修复并执行后续步骤，而不是只生成一条修复命令；
 - 自动携带上一条命令、退出码、当时的 cwd 以及你输入的补充说明；
 - 同样受高风险命令确认、步数上限与命令超时约束；
-- 插件通过 `preexec`/`precmd` 记录上一条用户命令，但会排除 `fix`、`oc-nl`、`agy-nl`、`_oc_nl_inline_agent`、`clear`、`cls`、`exit`、`history`，因此连续执行 `fix` 不会把 `fix` 自身当成上一条命令；没有记录到上一条命令时会提示错误。
+- 插件通过 `preexec`/`precmd` 记录上一条用户命令，但会排除 `fix`、`zask`、`agy-nl`、`_zask_inline_agent`、`clear`、`cls`、`exit`、`history`，因此连续执行 `fix` 不会把 `fix` 自身当成上一条命令；没有记录到上一条命令时会提示错误。
 
 ### 单次跳过拦截
 
 在行首加一个反斜杠 `\`（默认忽略前缀之一），可跳过本次拦截，整行按原样交给 Shell：
 
 ```zsh
-\echo 这次不会被 oc-nl 拦截
+\echo 这次不会被 zask 拦截
 ```
 
-也可以把某类前缀加入配置项 `triggers.ignore_prefixes`，或临时执行 `oc-nl off` 关闭插件。
+也可以把某类前缀加入配置项 `triggers.ignore_prefixes`，或临时执行 `zask off` 关闭插件。
 
 ### 开关与状态
 
 ```zsh
-oc-nl on        # 开启插件（写入配置 enabled=true 并立即生效）
-oc-nl off       # 关闭插件（写入配置 enabled=false 并立即生效）
-oc-nl status    # 查看开关、模型、fallback、超时、触发规则与配置路径
+zask on        # 开启插件（写入配置 enabled=true 并立即生效）
+zask off       # 关闭插件（写入配置 enabled=false 并立即生效）
+zask status    # 查看开关、模型、fallback、超时、触发规则与配置路径
 ```
 
-插件启动时以及每次提示符刷新时（检测到配置文件 mtime 变化后）会重新执行 `oc-nl config shell` 同步运行时变量，因此在 Web 配置台、TUI 或 `oc-nl config set` 中保存的修改会自动生效。
+插件启动时以及每次提示符刷新时（检测到配置文件 mtime 变化后）会重新执行 `zask config shell` 同步运行时变量，因此在 Web 配置台、TUI 或 `zask config set` 中保存的修改会自动生效。
 
 ### 兼容旧名称 `agy-nl`
 
-- 命令别名：`agy-nl` 等价于 `oc-nl`（例如 `agy-nl status`、`agy-nl web`、`agy-nl agent "..."`）。
-- 旧环境变量兼容：当新的 `OC_NL_*` 变量未设置时，插件启动时会把以下旧变量复制到对应新变量；Rust 核心的 `Config::effective` 也会直接读取这些旧变量：
+- 命令别名：`agy-nl` 等价于 `zask`（例如 `agy-nl status`、`agy-nl web`、`agy-nl agent "..."`）。
+- 旧环境变量兼容：当新的 `ZASK_*` 变量未设置时，插件启动时会把以下旧变量复制到对应新变量；Rust 核心的 `Config::effective` 也会直接读取这些旧变量：
 
 | 旧变量 | 对应新变量 |
 | --- | --- |
-| `AGY_NL_MODEL` | `OC_NL_MODEL` |
-| `AGY_NL_EFFORT` | `OC_NL_EFFORT` |
-| `AGY_NL_TIMEOUT` | `OC_NL_TIMEOUT` |
-| `AGY_NL_API_KEY` | `OC_NL_API_KEY` |
+| `AGY_NL_MODEL` | `ZASK_MODEL` |
+| `AGY_NL_EFFORT` | `ZASK_EFFORT` |
+| `AGY_NL_TIMEOUT` | `ZASK_TIMEOUT` |
+| `AGY_NL_API_KEY` | `ZASK_API_KEY` |
 
 ### 使用命令行直接运行 agent
 
 不依赖交互式拦截时，也可以显式调用：
 
 ```bash
-oc-nl agent "把当前目录切到 /tmp 并列出文件"
-oc-nl agent "排查并修复测试失败" --max-steps 12
-oc-nl agent "统计并汇总当前目录的文件大小" --format json
-oc-nl run "清理 __pycache__ 目录"          # agent 别名
-oc-nl agent-run "..."                      # 直接调用二进制时可用；插件函数未转发此别名
-oc-nl agent --mode fix --cmd "cargo test" --exit-code 101 --note "编译失败" --cwd "$PWD"
+zask agent "把当前目录切到 /tmp 并列出文件"
+zask agent "排查并修复测试失败" --max-steps 12
+zask agent "统计并汇总当前目录的文件大小" --format json
+zask run "清理 __pycache__ 目录"          # agent 别名
+zask agent-run "..."                      # 直接调用二进制时可用；插件函数未转发此别名
+zask agent --mode fix --cmd "cargo test" --exit-code 101 --note "编译失败" --cwd "$PWD"
 ```
 
 ---
 
 ## 触发规则
 
-只有**交互式 zsh 行首**（ZLE `accept-line`，`CONTEXT=start`）且为**单行**的输入才会参与拦截判定。判定顺序与插件 `_oc_nl_should_intercept` 一致：
+只有**交互式 zsh 行首**（ZLE `accept-line`，`CONTEXT=start`）且为**单行**的输入才会参与拦截判定。判定顺序与插件 `_zask_should_intercept` 一致：
 
-1. **插件总开关**：`enabled=false`（`OC_NL_ENABLED=0`）时一律放行。
+1. **插件总开关**：`enabled=false`（`ZASK_ENABLED=0`）时一律放行。
 2. **空输入 / 多行输入**：直接交给 Shell。
 3. **忽略前缀 `ignore_prefixes`**：去掉首尾空白后的输入若以任一项开头，直接放行。默认列表（尾部空格会保留）：
    `#`、`!`、`\`、`sudo `、`export `、`local `、`typeset `、`alias `、`unalias `、`cd `、`source `、`. `、`eval `、`exec `。
@@ -247,33 +247,33 @@ oc-nl agent --mode fix --cmd "cargo test" --exit-code 101 --note "编译失败" 
 
 ## 命令行接口（CLI）
 
-直接运行 Rust 二进制 `oc-nl`（无参数）或 `oc-nl help` 可查看用法。通过 OMZ 插件调用时，`oc-nl` 是封装了 `on/off/status/setup/web/ui` 等逻辑的 zsh 函数；`agent`、`run`、`query`、`ping`、`config`、`models`、`doctor`、`version`、`help` 会转发给 Rust 二进制，其他子命令与二进制别名（如 `agent-run`、`q`、`cfg`、`init`、`oobe`、`setup-status`、`trigger-check`）请用 `command oc-nl <子命令>` 或 `~/.local/bin/oc-nl <子命令>` 直接调用。
+直接运行 Rust 二进制 `zask`（无参数）或 `zask help` 可查看用法。通过 OMZ 插件调用时，`zask` 是封装了 `on/off/status/setup/web/ui` 等逻辑的 zsh 函数；`agent`、`run`、`query`、`ping`、`config`、`models`、`doctor`、`version`、`help` 会转发给 Rust 二进制，其他子命令与二进制别名（如 `agent-run`、`q`、`cfg`、`init`、`oobe`、`setup-status`、`trigger-check`）请用 `command zask <子命令>` 或 `~/.local/bin/zask <子命令>` 直接调用。
 
 ### 子命令表
 
 | 命令 | 说明 |
 | --- | --- |
-| `oc-nl agent <需求> [选项]` | 在当前终端多步执行自然语言任务并保留会话记忆。`<需求>` 可由多个位置参数拼接，也可用 `--request <需求>` 传入。别名 `run`、`agent-run`（`agent-run` 仅二进制支持）。 |
-| `oc-nl run <需求> [选项]` | `agent` 的别名。 |
-| `oc-nl agent-run <需求> [选项]` | `agent` 的别名（直接调用二进制时可用）。 |
-| `oc-nl query --mode cmd / fix --prompt ... [--cmd ...] [--exit-code ...] [--note ...] [--cwd ...] [--model ...] [--format zsh]` | **低层接口**：调用模型生成或修复单条命令，默认输出 JSON，不执行命令。`--format zsh` 输出供插件 `eval` 的 `OCNL_*` 变量。别名 `q`。 |
-| `oc-nl ping [--model ID]` | 测试当前主模型或指定模型的连通性，输出 JSON（`ok`、`model`、`latency_ms`、`error`）；成功退出码 `0`，失败 `1`。 |
-| `oc-nl config get <key>` | 读取配置项（包括 `prompt.agent_system`）。 |
-| `oc-nl config set <key> <value>` | 修改并保存配置项（保存前校验）。 |
-| `oc-nl config shell` | 输出供 zsh 插件 `eval` 的运行时变量：`OC_NL_ENABLED`、`OC_NL_CHINESE`、`OC_NL_ENGLISH_MIN_WORDS`、`OC_NL_IGNORE_PREFIXES`。 |
-| `oc-nl config show` | 以 TOML 形式打印当前配置。 |
-| `oc-nl config path` | 打印配置文件路径。 |
-| `oc-nl config reset` | 恢复默认配置并写入配置文件（`config` 子命令可写作 `cfg`）。 |
-| `oc-nl models [--json]` | 列出内置免费模型目录（默认表格，`--json` 输出 JSON）。 |
-| `oc-nl setup [--yes\|-y]` | 启动 OOBE 首次配置向导（TUI）。别名 `init`、`oobe`。`--yes` 在非交互环境写入默认配置（若已存在则保持不变）。 |
-| `oc-nl setup-status` | 检查是否已完成首次配置（配置文件是否存在）：已配置退出码 `0` 并打印 `configured`，否则 `1` 并打印 `not-configured`。插件函数未转发，请用 `command oc-nl setup-status` 或直接调用二进制。 |
-| `oc-nl web [--port N] [--no-open]` | 启动本地 Web 配置台。别名 `ui`。`--port N` 指定端口；`--no-open`（或 `--open=false`）不自动打开浏览器。 |
-| `oc-nl on` / `oc-nl off` | 开启 / 关闭插件（写入 `enabled` 并立即生效；由 zsh 插件函数提供）。 |
-| `oc-nl status` | 查看开关、主模型、fallback、超时、触发规则与配置路径（由 zsh 插件函数提供；已加载插件时直接运行 `oc-nl` 默认等价于 `status`）。 |
-| `oc-nl doctor` | 环境与集成自检：二进制、配置文件、开关、模型、fallback、Base URL、超时、zshrc、插件文件、日志路径与条数、会话目录与会话文件数。 |
-| `oc-nl trigger-check --input <文本>` | 输出触发判定 JSON（`intercept`、`reason`），不传 `--input` 时为空串。插件函数未转发，请用 `command oc-nl trigger-check ...`。 |
-| `oc-nl version` | 打印版本号（当前为 `0.1.0`）。也支持 `--version`、`-v`、`-V`。 |
-| `oc-nl help` | 打印用法。也支持 `--help`、`-h`；二进制无参数时同样打印用法。 |
+| `zask agent <需求> [选项]` | 在当前终端多步执行自然语言任务并保留会话记忆。`<需求>` 可由多个位置参数拼接，也可用 `--request <需求>` 传入。别名 `run`、`agent-run`（`agent-run` 仅二进制支持）。 |
+| `zask run <需求> [选项]` | `agent` 的别名。 |
+| `zask agent-run <需求> [选项]` | `agent` 的别名（直接调用二进制时可用）。 |
+| `zask query --mode cmd / fix --prompt ... [--cmd ...] [--exit-code ...] [--note ...] [--cwd ...] [--model ...] [--format zsh]` | **低层接口**：调用模型生成或修复单条命令，默认输出 JSON，不执行命令。`--format zsh` 输出供插件 `eval` 的 `ZASK_*` 变量。别名 `q`。 |
+| `zask ping [--model ID]` | 测试当前主模型或指定模型的连通性，输出 JSON（`ok`、`model`、`latency_ms`、`error`）；成功退出码 `0`，失败 `1`。 |
+| `zask config get <key>` | 读取配置项（包括 `prompt.agent_system`）。 |
+| `zask config set <key> <value>` | 修改并保存配置项（保存前校验）。 |
+| `zask config shell` | 输出供 zsh 插件 `eval` 的运行时变量：`ZASK_ENABLED`、`ZASK_CHINESE`、`ZASK_ENGLISH_MIN_WORDS`、`ZASK_IGNORE_PREFIXES`。 |
+| `zask config show` | 以 TOML 形式打印当前配置。 |
+| `zask config path` | 打印配置文件路径。 |
+| `zask config reset` | 恢复默认配置并写入配置文件（`config` 子命令可写作 `cfg`）。 |
+| `zask models [--json]` | 列出内置免费模型目录（默认表格，`--json` 输出 JSON）。 |
+| `zask setup [--yes\|-y]` | 启动 OOBE 首次配置向导（TUI）。别名 `init`、`oobe`。`--yes` 在非交互环境写入默认配置（若已存在则保持不变）。 |
+| `zask setup-status` | 检查是否已完成首次配置（配置文件是否存在）：已配置退出码 `0` 并打印 `configured`，否则 `1` 并打印 `not-configured`。插件函数未转发，请用 `command zask setup-status` 或直接调用二进制。 |
+| `zask web [--port N] [--no-open]` | 启动本地 Web 配置台。别名 `ui`。`--port N` 指定端口；`--no-open`（或 `--open=false`）不自动打开浏览器。 |
+| `zask on` / `zask off` | 开启 / 关闭插件（写入 `enabled` 并立即生效；由 zsh 插件函数提供）。 |
+| `zask status` | 查看开关、主模型、fallback、超时、触发规则与配置路径（由 zsh 插件函数提供；已加载插件时直接运行 `zask` 默认等价于 `status`）。 |
+| `zask doctor` | 环境与集成自检：二进制、配置文件、开关、模型、fallback、Base URL、超时、zshrc、插件文件、日志路径与条数、会话目录与会话文件数。 |
+| `zask trigger-check --input <文本>` | 输出触发判定 JSON（`intercept`、`reason`），不传 `--input` 时为空串。插件函数未转发，请用 `command zask trigger-check ...`。 |
+| `zask version` | 打印版本号（当前为 `0.1.0`）。也支持 `--version`、`-v`、`-V`。 |
+| `zask help` | 打印用法。也支持 `--help`、`-h`；二进制无参数时同样打印用法。 |
 
 ### `agent` 参数
 
@@ -284,8 +284,8 @@ oc-nl agent --mode fix --cmd "cargo test" --exit-code 101 --note "编译失败" 
 | `--cmd <上一条命令>`、`--exit-code <退出码>`、`--note <说明>` | 传给提示词与 `fix` 上下文。 |
 | `--cwd <目录>` | 初始工作目录；默认当前进程工作目录，若指定路径不是目录则回退到当前进程工作目录。 |
 | `--last-cmd <命令>`、`--last-exit <退出码>` | 上一条交互终端命令与退出码（插件自动传入）。 |
-| `--session <ID>` | 会话 ID 覆盖；未传时取 `OC_NL_SESSION_ID`，再回退 `term-<ppid>` / `default`。ID 会清洗为字母数字、`-`、`_`，最长 64 字符。 |
-| `--max-steps <N>` | 最大模型步数，默认 `8`（也可由 `OC_NL_MAX_STEPS` 提供），最终限制在 `1–20`。 |
+| `--session <ID>` | 会话 ID 覆盖；未传时取 `ZASK_SESSION_ID`，再回退 `term-<ppid>` / `default`。ID 会清洗为字母数字、`-`、`_`，最长 64 字符。 |
+| `--max-steps <N>` | 最大模型步数，默认 `8`（也可由 `ZASK_MAX_STEPS` 提供），最终限制在 `1–20`。 |
 | `--model <ID>` | 本次调用只尝试指定模型，不走 fallback 队列（也不写回配置）。 |
 | `--cwd-file <路径>` | 任务结束后把最终 cwd 写入该文件；zsh 插件用它同步当前终端目录。 |
 | `--format human / json` | 默认 `human`；`json` 关闭实时流式输出，只在标准输出打印最终 JSON。 |
@@ -355,7 +355,7 @@ oc-nl agent --mode fix --cmd "cargo test" --exit-code 101 --note "编译失败" 
 ```
 
 - `ok`、`command?`、`reason?`（fix 模式可能返回）、`error?`、`model`、`latency_ms`、`attempts`（每个模型的耗时/错误）、`raw?`；
-- `--format zsh` 输出可 `eval` 的变量：`OCNL_QUERY_OK`、`OCNL_CMD`、`OCNL_REASON`、`OCNL_ERR`、`OCNL_MODEL`、`OCNL_LATENCY_MS`；
+- `--format zsh` 输出可 `eval` 的变量：`ZASK_QUERY_OK`、`ZASK_CMD`、`ZASK_REASON`、`ZASK_ERR`、`ZASK_MODEL`、`ZASK_LATENCY_MS`；
 - `--model` 只尝试指定模型；失败时按顺序切换 fallback；
 - `cmd` 模式解析 JSON 失败时会尝试取第一条非空单行文本作为命令（≤400 字符且不含“抱歉”“无法”）；`fix` 模式要求有效 JSON；
 - 日志模式记为 `cmd` / `fix`。`prompt.cmd_system` 与 `prompt.fix_system` 同时被 `query` 和 Web `/api/test` 使用；agent 任务使用 `prompt.agent_system`。
@@ -365,9 +365,9 @@ oc-nl agent --mode fix --cmd "cargo test" --exit-code 101 --note "编译失败" 
 ## Web 配置台
 
 ```bash
-oc-nl web                 # 使用 ui.web_port（0=随机空闲端口）并尝试打开浏览器
-oc-nl web --port 8765     # 指定端口（N>0 优先于配置）
-oc-nl web --no-open       # 不自动打开浏览器（也支持 --open=false）
+zask web                 # 使用 ui.web_port（0=随机空闲端口）并尝试打开浏览器
+zask web --port 8765     # 指定端口（N>0 优先于配置）
+zask web --no-open       # 不自动打开浏览器（也支持 --open=false）
 ```
 
 - 只监听 **`127.0.0.1`**，不监听外部网卡。
@@ -375,13 +375,13 @@ oc-nl web --no-open       # 不自动打开浏览器（也支持 --open=false）
 - 每次启动生成新的 32 个十六进制字符随机 token（仅存在进程内存中，服务退出即失效），并打印：
 
 ```text
-oc-nl web 配置台已启动
+zask web 配置台已启动
   地址: http://127.0.0.1:43127/?token=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   提示: 按 Ctrl+C 停止服务
 ```
 
 - 首页 `/` 必须携带 `?token=...` 才返回页面（否则 HTTP `403` 提示“需要访问令牌”）；
-- 所有 `/api/*` 请求必须携带请求头 `X-OCNL-Token: <token>` 或查询参数 `?token=<token>`，否则返回 HTTP `401` 与 `{"ok":false,"error":"未授权：缺少有效 token"}`；
+- 所有 `/api/*` 请求必须携带请求头 `X-ZASK-Token: <token>` 或查询参数 `?token=<token>`，否则返回 HTTP `401` 与 `{"ok":false,"error":"未授权：缺少有效 token"}`；
 - 静态资源 `/styles.css`、`/app.js`、`/favicon.ico` 不需要 token，其中 favicon 返回 `204`；
 - `ui.open_browser=true` 且未传 `--no-open` / `--open=false` 时，会依次尝试 `xdg-open`、`gio open` 打开浏览器；按 `Ctrl+C` 停止服务。
 
@@ -391,17 +391,17 @@ oc-nl web 配置台已启动
 | --- | --- |
 | 概览 Overview | 请求统计（总数/成功率/平均延迟/当前模型）、启用开关、模型超时调节、当前模型连通性测试、版本/配置/二进制/zshrc 状态 |
 | 模型与服务 Models | 选择主模型（内置 10 个免费模型）、编辑 fallback 队列与请求顺序、Base URL / API Key / effort / timeout |
-| 提示词 Prompt | 编辑 `prompt.agent_system`（多步任务代理模板，含占位符提示与字符计数）、`prompt.cmd_system` 与 `prompt.fix_system`，每项均支持恢复默认；也可用 `oc-nl config get/set prompt.agent_system` 或 `/api/config` 修改 |
+| 提示词 Prompt | 编辑 `prompt.agent_system`（多步任务代理模板，含占位符提示与字符计数）、`prompt.cmd_system` 与 `prompt.fix_system`，每项均支持恢复默认；也可用 `zask config get/set prompt.agent_system` 或 `/api/config` 修改 |
 | 触发规则 Triggers | 开关中文触发、英文最小词数（滑杆 1–8）、忽略前缀列表，并用 `/api/triggers/check` 实时试算 |
 | 测试台 Playground | 以 `cmd` 或 `fix` 模式调用 `/api/test`，查看建议命令、耗时、模型与 fallback 尝试记录（不会执行命令） |
 | 日志 Logs | 查看统计、按模型分布与最近请求记录，支持刷新和清空 |
 | 关于与备份 About | 版本与路径信息、导出 / 导入配置 JSON、重置全部配置、终端用法速查 |
 
-Web 配置台通过 `PUT /api/config` 保存的配置会直接写入 `~/.config/oc-nl/config.toml`（`0600`）；下一次提示符刷新时插件会自动重新加载。
+Web 配置台通过 `PUT /api/config` 保存的配置会直接写入 `~/.config/zask/config.toml`（`0600`）；下一次提示符刷新时插件会自动重新加载。
 
 ### API 端点
 
-授权说明：除静态资源外，所有 `/api/*` 请求需要 `X-OCNL-Token` 请求头或 `?token=` 查询参数。未授权返回 HTTP `401`。
+授权说明：除静态资源外，所有 `/api/*` 请求需要 `X-ZASK-Token` 请求头或 `?token=` 查询参数。未授权返回 HTTP `401`。
 
 | 方法与路径 | 请求体 | 响应（成功） |
 | --- | --- | --- |
@@ -427,8 +427,8 @@ Web 配置台通过 `PUT /api/config` 保存的配置会直接写入 `~/.config/
 
 配置文件路径优先级：
 
-1. 环境变量 `OC_NL_CONFIG`（非空）；
-2. `${XDG_CONFIG_HOME:-$HOME/.config}/oc-nl/config.toml`（默认 `~/.config/oc-nl/config.toml`）。
+1. 环境变量 `ZASK_CONFIG`（非空）；
+2. `${XDG_CONFIG_HOME:-$HOME/.config}/zask/config.toml`（默认 `~/.config/zask/config.toml`）。
 
 保存时会自动创建父目录并把文件权限设为 `0600`；配置文件不存在或解析失败时使用默认配置，部分缺失字段由默认值补齐（空 `version`、`effort`、`timeout_secs`、三个提示词也会回填默认值）。
 
@@ -474,32 +474,32 @@ Web 配置台通过 `PUT /api/config` 保存的配置会直接写入 `~/.config/
 示例：
 
 ```bash
-oc-nl config set model.model deepseek-v4.1-flash-free
-oc-nl config set model.fallback "big-pickle,mimo-v2.6-flash-free,flint-v1.1-free"
-oc-nl config set prompt.agent_system "你是运行在用户终端里的任务代理……"
-oc-nl config set triggers.english_min_words 4
-oc-nl config set enabled true
-oc-nl ping
-oc-nl query --mode cmd --prompt "查看占用 8080 端口的进程"
+zask config set model.model deepseek-v4.1-flash-free
+zask config set model.fallback "big-pickle,mimo-v2.6-flash-free,flint-v1.1-free"
+zask config set prompt.agent_system "你是运行在用户终端里的任务代理……"
+zask config set triggers.english_min_words 4
+zask config set enabled true
+zask ping
+zask query --mode cmd --prompt "查看占用 8080 端口的进程"
 ```
 
 ### 会话记忆与 cwd
 
-- 路径：`${XDG_STATE_HOME:-$HOME/.local/state}/oc-nl/sessions/<id>.json`；
+- 路径：`${XDG_STATE_HOME:-$HOME/.local/state}/zask/sessions/<id>.json`；
 - 权限：`sessions` 目录 `0700`，会话 JSON 文件 `0600`；
 - 结构：`id`、`created_at`、`updated_at`、`cwd`、`turns`；每轮包含 `ts`、`mode`（`cmd`/`fix`）、`request`、`commands`（命令、退出码、输出、`reason?`、`denied`、`duration_ms`）、`message?`、`error?`、`ok`；
 - 保留策略：单会话超过 30 轮时删除最旧轮次；每次保存后全局清理，只保留最近修改的 80 个 `.json` 会话文件；
 - 上下文注入：每次模型调用会附带该会话最近最多 6 轮、总计不超过约 6000 字符的请求、命令与真实输出（每条命令输出存入会话前截断至约 6000 字符，注入上下文时进一步压缩/截断）；
-- 会话 ID：插件默认导出 `OC_NL_SESSION_ID="${OC_NL_SESSION_ID:-ocnl-$$}"`，因此同一终端的多轮自然语言任务与 `fix` 共享记忆；不同终端 PID 不同，默认互不干扰。`resolve_session_id` 顺序为 `--session` > `OC_NL_SESSION_ID` > `term-<ppid>` > `default`；
-- cwd 同步：agent 每条命令通过临时探针文件记录执行后的 `pwd`（探针目录 `${XDG_STATE_HOME:-$HOME/.local/state}/oc-nl/tmp`，创建时尝试设为 `0700`），若目录有效则更新后续步骤的 `working_cwd`；最终目录经 `--cwd-file` 返回插件，插件用 `builtin cd -q` 同步当前终端并在变化时打印提示。会话文件中的 `cwd` 也会记录最终目录。
+- 会话 ID：插件默认导出 `ZASK_SESSION_ID="${ZASK_SESSION_ID:-zask-$$}"`，因此同一终端的多轮自然语言任务与 `fix` 共享记忆；不同终端 PID 不同，默认互不干扰。`resolve_session_id` 顺序为 `--session` > `ZASK_SESSION_ID` > `term-<ppid>` > `default`；
+- cwd 同步：agent 每条命令通过临时探针文件记录执行后的 `pwd`（探针目录 `${XDG_STATE_HOME:-$HOME/.local/state}/zask/tmp`，创建时尝试设为 `0700`），若目录有效则更新后续步骤的 `working_cwd`；最终目录经 `--cwd-file` 返回插件，插件用 `builtin cd -q` 同步当前终端并在变化时打印提示。会话文件中的 `cwd` 也会记录最终目录。
 
 ### 日志
 
-- 路径：`${XDG_STATE_HOME:-$HOME/.local/state}/oc-nl/history.jsonl`（默认 `~/.local/state/oc-nl/history.jsonl`）；
+- 路径：`${XDG_STATE_HOME:-$HOME/.local/state}/zask/history.jsonl`（默认 `~/.local/state/zask/history.jsonl`）；
 - 每条记录：`ts`、`time`、`mode`、`model`、`latency_ms`、`ok`、`error?`、`preview`；
 - 模式：`agent`（自然语言任务）、`fix`（排错修复，包括 agent 的 fix 模式）以及 `query` / Web 测试台记录的 `cmd`、`fix`；
 - 请求预览截断到 120 字符，错误截断到 200 字符；追加后若总行数超过 400，会裁剪为最近 300 行；
-- Web「日志」页与 `GET /api/logs` 最多读取最近 200 条；`oc-nl doctor` 统计最近最多 1000 条；可通过 Web 的“清空日志”或 `POST /api/logs/clear` 清空，也可直接删除该文件。
+- Web「日志」页与 `GET /api/logs` 最多读取最近 200 条；`zask doctor` 统计最近最多 1000 条；可通过 Web 的“清空日志”或 `POST /api/logs/clear` 清空，也可直接删除该文件。
 
 ---
 
@@ -509,38 +509,38 @@ oc-nl query --mode cmd --prompt "查看占用 8080 端口的进程"
 
 | 变量 | 说明 | 默认 / 取值 |
 | --- | --- | --- |
-| `OC_NL_BIN` | 指定插件使用的 `oc-nl` 二进制路径 | 默认优先 `$HOME/.local/bin/oc-nl`，其次 `PATH` 中的 `oc-nl` |
-| `OC_NL_CONFIG` | 指定配置文件路径 | 未设置时为 `${XDG_CONFIG_HOME:-$HOME/.config}/oc-nl/config.toml` |
-| `OC_NL_SESSION_ID` | 当前终端的会话 ID，决定会话记忆文件 | 插件默认导出 `ocnl-$$`；已设置则沿用；`agent --session` 优先 |
-| `OC_NL_MAX_STEPS` | agent 默认最大步数（仅在未传 `--max-steps` 时生效） | 默认 `8`，限制 `1–20` |
-| `OC_NL_CMD_TIMEOUT` | agent 单条命令执行超时（秒），超时会 SIGKILL 整个进程组 | 默认 `180`，限制 `1–3600` |
-| `OC_NL_MODEL` | 覆盖主模型（仅本次调用生效，不写回配置） | 旧变量 `AGY_NL_MODEL` 兼容 |
-| `OC_NL_FALLBACK_MODELS` | 覆盖 fallback 模型列表，逗号分隔（不写回配置） | 例如 `big-pickle,flint-v1.1-free`；无旧变量别名 |
-| `OC_NL_API_KEY` | 覆盖 API Key（不写回配置） | 默认 `public`；旧变量 `AGY_NL_API_KEY` 兼容 |
-| `OC_NL_BASE_URL` | 覆盖推理接口 Base URL（不写回配置） | 默认 `https://opencode.ai/inference/openai/v1` |
-| `OC_NL_EFFORT` | 覆盖推理强度（不写回配置） | 旧变量 `AGY_NL_EFFORT` 兼容 |
-| `OC_NL_TIMEOUT` | 覆盖模型请求超时（不写回配置） | 接受 `45`、`45s`、`45.5s`；四舍五入并限制在 `3–120` 秒；旧变量 `AGY_NL_TIMEOUT` 兼容 |
-| `OC_NL_TUI_COLOR` | OOBE TUI 色彩模式 | `truecolor`（或 `true`/`24bit`/`rgb`）、`256`（或 `ansi256`）、`basic`（或 `16`/`mono`/`none`）；未设置或无法识别时根据 `COLORTERM` / `TERM` 自动判断，`NO_COLOR` 或 `TERM=dumb` 回退 basic |
-| `OC_NL_NO_OOBE` | 非空时禁用插件的自动 OOBE 拉起 | 默认未设置（自动 OOBE 开启） |
-| `OC_NL_NO_DOWNLOAD` | 非空时禁用插件自动下载缺失的二进制 | 默认未设置 |
-| `OC_NL_DOWNLOAD_BASE` | 插件自动下载二进制的基准地址 | 默认 `https://github.com/revelune/oc-nl/releases/latest/download`，插件追加 `/oc-nl-<target>.tar.gz` |
-| `OC_NL_AGENT` | oc-nl 执行 agent 命令时注入给子 shell 的内部标记 | 值为 `1` |
+| `ZASK_BIN` | 指定插件使用的 `zask` 二进制路径 | 默认优先 `$HOME/.local/bin/zask`，其次 `PATH` 中的 `zask` |
+| `ZASK_CONFIG` | 指定配置文件路径 | 未设置时为 `${XDG_CONFIG_HOME:-$HOME/.config}/zask/config.toml` |
+| `ZASK_SESSION_ID` | 当前终端的会话 ID，决定会话记忆文件 | 插件默认导出 `zask-$$`；已设置则沿用；`agent --session` 优先 |
+| `ZASK_MAX_STEPS` | agent 默认最大步数（仅在未传 `--max-steps` 时生效） | 默认 `8`，限制 `1–20` |
+| `ZASK_CMD_TIMEOUT` | agent 单条命令执行超时（秒），超时会 SIGKILL 整个进程组 | 默认 `180`，限制 `1–3600` |
+| `ZASK_MODEL` | 覆盖主模型（仅本次调用生效，不写回配置） | 旧变量 `AGY_NL_MODEL` 兼容 |
+| `ZASK_FALLBACK_MODELS` | 覆盖 fallback 模型列表，逗号分隔（不写回配置） | 例如 `big-pickle,flint-v1.1-free`；无旧变量别名 |
+| `ZASK_API_KEY` | 覆盖 API Key（不写回配置） | 默认 `public`；旧变量 `AGY_NL_API_KEY` 兼容 |
+| `ZASK_BASE_URL` | 覆盖推理接口 Base URL（不写回配置） | 默认 `https://opencode.ai/inference/openai/v1` |
+| `ZASK_EFFORT` | 覆盖推理强度（不写回配置） | 旧变量 `AGY_NL_EFFORT` 兼容 |
+| `ZASK_TIMEOUT` | 覆盖模型请求超时（不写回配置） | 接受 `45`、`45s`、`45.5s`；四舍五入并限制在 `3–120` 秒；旧变量 `AGY_NL_TIMEOUT` 兼容 |
+| `ZASK_TUI_COLOR` | OOBE TUI 色彩模式 | `truecolor`（或 `true`/`24bit`/`rgb`）、`256`（或 `ansi256`）、`basic`（或 `16`/`mono`/`none`）；未设置或无法识别时根据 `COLORTERM` / `TERM` 自动判断，`NO_COLOR` 或 `TERM=dumb` 回退 basic |
+| `ZASK_NO_OOBE` | 非空时禁用插件的自动 OOBE 拉起 | 默认未设置（自动 OOBE 开启） |
+| `ZASK_NO_DOWNLOAD` | 非空时禁用插件自动下载缺失的二进制 | 默认未设置 |
+| `ZASK_DOWNLOAD_BASE` | 插件自动下载二进制的基准地址 | 默认 `https://github.com/revelune/zask/releases/latest/download`，插件追加 `/zask-<target>.tar.gz` |
+| `ZASK_AGENT` | zask 执行 agent 命令时注入给子 shell 的内部标记 | 值为 `1` |
 | `XDG_CONFIG_HOME` / `XDG_STATE_HOME` | 标准 XDG 目录变量，分别影响配置路径与状态/日志/会话路径 | 未设置时使用 `~/.config` 与 `~/.local/state` |
-| `NO_COLOR` | 禁用 TUI 与 agent 输出的 ANSI 色彩 | 非空时生效（`OC_NL_TUI_COLOR` 优先于自动检测） |
+| `NO_COLOR` | 禁用 TUI 与 agent 输出的 ANSI 色彩 | 非空时生效（`ZASK_TUI_COLOR` 优先于自动检测） |
 
 补充说明：
 
-- `OC_NL_MODEL`、`OC_NL_FALLBACK_MODELS`、`OC_NL_API_KEY`、`OC_NL_BASE_URL`、`OC_NL_EFFORT`、`OC_NL_TIMEOUT` 只在模型调用时通过 `Config::effective` 合并，**不会写入** `config.toml`；`OC_NL_TIMEOUT` 只影响模型请求，不影响 agent 单条命令超时（用 `OC_NL_CMD_TIMEOUT`）。
-- 插件内部会通过 `oc-nl config shell` 同步运行时变量，一般不需要手动设置：`OC_NL_ENABLED`、`OC_NL_CHINESE`、`OC_NL_ENGLISH_MIN_WORDS`、`OC_NL_IGNORE_PREFIXES`。
+- `ZASK_MODEL`、`ZASK_FALLBACK_MODELS`、`ZASK_API_KEY`、`ZASK_BASE_URL`、`ZASK_EFFORT`、`ZASK_TIMEOUT` 只在模型调用时通过 `Config::effective` 合并，**不会写入** `config.toml`；`ZASK_TIMEOUT` 只影响模型请求，不影响 agent 单条命令超时（用 `ZASK_CMD_TIMEOUT`）。
+- 插件内部会通过 `zask config shell` 同步运行时变量，一般不需要手动设置：`ZASK_ENABLED`、`ZASK_CHINESE`、`ZASK_ENGLISH_MIN_WORDS`、`ZASK_IGNORE_PREFIXES`。
 - 旧变量仅这 4 个有兼容：`AGY_NL_MODEL`、`AGY_NL_EFFORT`、`AGY_NL_TIMEOUT`、`AGY_NL_API_KEY`。
-- 安装脚本专用变量（`OC_NL_VERSION`、`OC_NL_INSTALL_DIR`、`OC_NL_REPO`、`OC_NL_PATCH_ZSHRC`）见“快速安装”一节。
-- 颜色变量 `NO_COLOR` 影响 agent 进度与 TUI；OOBE TUI 额外支持 `OC_NL_TUI_COLOR`。
+- 安装脚本专用变量（`ZASK_VERSION`、`ZASK_INSTALL_DIR`、`ZASK_REPO`、`ZASK_PATCH_ZSHRC`）见“快速安装”一节。
+- 颜色变量 `NO_COLOR` 影响 agent 进度与 TUI；OOBE TUI 额外支持 `ZASK_TUI_COLOR`。
 
 ---
 
 ## 免费模型与 429 回退
 
-oc-nl 直连 OpenCode 推理网关（OpenAI 兼容接口），使用免费模型无需登录，也不需要真实 API Key。默认模型配置：
+zask 直连 OpenCode 推理网关（OpenAI 兼容接口），使用免费模型无需登录，也不需要真实 API Key。默认模型配置：
 
 | 配置项 | 默认值 |
 | --- | --- |
@@ -556,7 +556,7 @@ oc-nl 直连 OpenCode 推理网关（OpenAI 兼容接口），使用免费模型
 
 ### 内置免费模型目录
 
-`oc-nl models` 列出以下内置模型（`GET /api/models` 当前返回 `source: "builtin"`）：
+`zask models` 列出以下内置模型（`GET /api/models` 当前返回 `source: "builtin"`）：
 
 | 模型 ID | 名称 | 上下文 / 输出 | 能力 | 备注 |
 | --- | --- | --- | --- | --- |
@@ -583,8 +583,8 @@ oc-nl 直连 OpenCode 推理网关（OpenAI 兼容接口），使用免费模型
   - 429：`免费模型触发限流（429）`，若网关返回 `Retry-After` 会追加 `，约 N 秒后可重试`；
   - 额度：`免费额度已用完`；鉴权：`API Key 无效或未授权`；上下文超限：`输入超出模型上下文长度`；内容拦截：`内容被安全策略拦截`；
   - 其他：`模型调用失败：<网关返回的原文>`、`请求超时（45s）`、`模型未返回有效的命令 JSON` 等。
-- 每次尝试（模型、是否成功、耗时、错误）会记录在 `query` 返回的 `attempts` 数组里；agent 的最终结果只记录最终模型与整体耗时（`oc-nl agent` JSON 不含 attempts；`/api/test` 与 `query` 返回 attempts）。
-- 默认模型超时 45 秒（每个模型尝试单独计时；配置校验允许 `3–300` 秒，环境变量 `OC_NL_TIMEOUT` 会限制在 `3–120` 秒）；命令执行超时另由 `OC_NL_CMD_TIMEOUT` 控制（默认 180 秒）。
+- 每次尝试（模型、是否成功、耗时、错误）会记录在 `query` 返回的 `attempts` 数组里；agent 的最终结果只记录最终模型与整体耗时（`zask agent` JSON 不含 attempts；`/api/test` 与 `query` 返回 attempts）。
+- 默认模型超时 45 秒（每个模型尝试单独计时；配置校验允许 `3–300` 秒，环境变量 `ZASK_TIMEOUT` 会限制在 `3–120` 秒）；命令执行超时另由 `ZASK_CMD_TIMEOUT` 控制（默认 180 秒）。
 
 ### 模型交互 JSON 协议
 
@@ -607,8 +607,8 @@ oc-nl 直连 OpenCode 推理网关（OpenAI 兼容接口），使用免费模型
 
 ```bash
 cargo build --release
-./target/release/oc-nl version
-install -m 0755 target/release/oc-nl ~/.local/bin/oc-nl
+./target/release/zask version
+install -m 0755 target/release/zask ~/.local/bin/zask
 ```
 
 Release 资产使用 musl 静态构建。以 x86_64 为例（Debian/Ubuntu 需先安装 `musl-tools`）：
@@ -626,7 +626,7 @@ cargo build --release --target x86_64-unknown-linux-musl
 - `build` 任务使用矩阵构建两个目标并上传构建产物（Actions artifact）：
   - `x86_64-unknown-linux-musl`：安装 `musl-tools`，在 `ubuntu-latest` 上原生构建；
   - `aarch64-unknown-linux-musl`：通过 `houseabsolute/actions-rust-cross@v1` 交叉构建。
-- 每个目标把 `target/<target>/release/oc-nl` 复制为 `dist/oc-nl`，尝试 `strip` 后打包为 `oc-nl-<target>.tar.gz`（压缩包根目录为 `oc-nl`）。
+- 每个目标把 `target/<target>/release/zask` 复制为 `dist/zask`，尝试 `strip` 后打包为 `zask-<target>.tar.gz`（压缩包根目录为 `zask`）。
 - 只有推送 `v*` 标签时，`release` 任务才会下载全部产物，通过 `softprops/action-gh-release@v2` 创建 Release 并上传资产，同时自动生成 Release Notes。
 
 发布新版本示例：
@@ -638,21 +638,21 @@ git push origin v0.1.0
 
 Release 资产文件名：
 
-- `oc-nl-x86_64-unknown-linux-musl.tar.gz`
-- `oc-nl-aarch64-unknown-linux-musl.tar.gz`
+- `zask-x86_64-unknown-linux-musl.tar.gz`
+- `zask-aarch64-unknown-linux-musl.tar.gz`
 
 ---
 
 ## 目录结构
 
 ```text
-oc-nl/
+zask/
 ├── .github/workflows/release.yml   # CI：构建 musl 二进制并发布 GitHub Release
 ├── assets/web/                     # 本地 Web 配置台静态资源（由 include_str! 内嵌进二进制）
 │   ├── index.html
 │   ├── styles.css
 │   └── app.js
-├── plugin/oc-nl.plugin.zsh         # Oh My Zsh 插件：ZLE 拦截、内联 agent、fix、会话 ID、cwd 同步、自动下载
+├── plugin/zask.plugin.zsh         # Oh My Zsh 插件：ZLE 拦截、内联 agent、fix、会话 ID、cwd 同步、自动下载
 ├── src/
 │   ├── main.rs                     # CLI 入口、子命令分发（agent/query/ping/config/web 等）
 │   ├── agent.rs                    # 多步 agent 循环、会话记忆、cwd 探针、高风险确认、命令执行与超时
@@ -679,37 +679,37 @@ oc-nl/
 
 ## 安全与隐私
 
-- **配置文件**：`~/.config/oc-nl/config.toml`（受 `XDG_CONFIG_HOME` / `OC_NL_CONFIG` 影响），保存时权限设为 `0600`。如果填写了自定义 `model.api_key`，请勿提交到版本库或分享给他人。
+- **配置文件**：`~/.config/zask/config.toml`（受 `XDG_CONFIG_HOME` / `ZASK_CONFIG` 影响），保存时权限设为 `0600`。如果填写了自定义 `model.api_key`，请勿提交到版本库或分享给他人。
 - **agent 直接执行命令**：自然语言任务会被模型规划为真实的 shell 命令并直接在终端执行，**不是沙箱**。高风险确认是基于模式匹配的启发式防护（如 `sudo`、`rm`、`dd`/`mkfs`、关机重启、`chmod -R`/`chmod 777`、`chown -R`、`git reset --hard`/`git clean -f`/强制推送、`kill -9`/`pkill`/`killall`、`systemctl`、防火墙、用户管理、`crontab -r`、Fork 炸弹、`| sh`/`| bash`/`| zsh`、写 `/etc` 或 `/dev/sd*`、`docker system prune`/`docker volume rm`/`docker rm -f`、`kubectl delete`/`terraform destroy`、发布/删除版本、`base64 -d | sh`、`eval "$(curl ...)"` 等），**不是穷尽列表**，也可能误报/漏报；请在终端里留意每一步实际执行的命令和输出，必要时按 `Ctrl+C` 中断。
 - **确认交互**：高风险确认直接读写 `/dev/tty`；非 TTY 环境（脚本、CI、管道）无法读取确认时默认拒绝执行；`--yes` 会自动批准本次任务的全部高风险命令（不持久化），只应在可信任务中使用。`a` 仅对当前任务剩余步骤自动批准，下一次调用重新确认。
-- **命令执行环境**：agent 每条命令以 `zsh -c`（找不到时回退 `sh`）在独立进程组、stdin 为空的环境中执行，并注入 `OC_NL_AGENT=1`；默认单条命令超时 180 秒，超时会 SIGKILL 整个进程组并将退出码记为 124。已有的文件和系统改动不会回滚。
-- **发送给模型的内容**：除了你的需求、cwd、上一条命令/退出码/说明，agent 还会把同一终端会话中最近最多 6 轮、总计约 6000 字符的历史（含命令与真实输出）以及本次任务执行记录发送到 `model.base_url`；请求只发往你配置的推理网关（默认 OpenCode），oc-nl 没有额外的遥测或数据上报逻辑。使用自定义 Base URL 或处理敏感数据时请注意输出中可能包含的凭据/隐私信息。
+- **命令执行环境**：agent 每条命令以 `zsh -c`（找不到时回退 `sh`）在独立进程组、stdin 为空的环境中执行，并注入 `ZASK_AGENT=1`；默认单条命令超时 180 秒，超时会 SIGKILL 整个进程组并将退出码记为 124。已有的文件和系统改动不会回滚。
+- **发送给模型的内容**：除了你的需求、cwd、上一条命令/退出码/说明，agent 还会把同一终端会话中最近最多 6 轮、总计约 6000 字符的历史（含命令与真实输出）以及本次任务执行记录发送到 `model.base_url`；请求只发往你配置的推理网关（默认 OpenCode），zask 没有额外的遥测或数据上报逻辑。使用自定义 Base URL 或处理敏感数据时请注意输出中可能包含的凭据/隐私信息。
 - **Web 配置台**：只绑定 `127.0.0.1`，不监听外部网卡；token 仅存在于当前服务进程内存中，服务停止即失效；不要把带 `?token=` 的完整地址分享给他人。静态资源不需要 token，但不包含配置或密钥。
-- **会话记忆**：`~/.local/state/oc-nl/sessions/<id>.json`（`sessions/` 目录 `0700`、文件 `0600`）保存需求、命令、输出、结论与错误，可能包含敏感内容；可删除对应终端会话文件或整个 `sessions` 目录来清除记忆。默认单会话保留 30 轮、全局保留最近 80 个会话文件。
-- **历史日志**：`~/.local/state/oc-nl/history.jsonl` 仅存本机，包含请求预览（120 字符）与错误（200 字符），可能包含敏感信息；可在 Web「日志」页清空或直接删除文件；超过 400 行会在下次追加时裁剪为最近 300 行。
-- **安装来源**：`install.sh` 与插件自动下载通过 HTTPS 从 GitHub 获取 Release 压缩包/插件文件，`install.sh` 仅校验压缩包内包含 `oc-nl` 文件；请从可信网络运行。
+- **会话记忆**：`~/.local/state/zask/sessions/<id>.json`（`sessions/` 目录 `0700`、文件 `0600`）保存需求、命令、输出、结论与错误，可能包含敏感内容；可删除对应终端会话文件或整个 `sessions` 目录来清除记忆。默认单会话保留 30 轮、全局保留最近 80 个会话文件。
+- **历史日志**：`~/.local/state/zask/history.jsonl` 仅存本机，包含请求预览（120 字符）与错误（200 字符），可能包含敏感信息；可在 Web「日志」页清空或直接删除文件；超过 400 行会在下次追加时裁剪为最近 300 行。
+- **安装来源**：`install.sh` 与插件自动下载通过 HTTPS 从 GitHub 获取 Release 压缩包/插件文件，`install.sh` 仅校验压缩包内包含 `zask` 文件；请从可信网络运行。
 
 ---
 
 ## 常见问题
 
-**`oc-nl: command not found` 或提示找不到 `oc-nl` 二进制？**
+**`zask: command not found` 或提示找不到 `zask` 二进制？**
 
-确认 `~/.local/bin` 在 `PATH` 中，或把 `OC_NL_BIN` 设为二进制绝对路径；运行 `oc-nl doctor` 查看二进制、配置文件、插件文件、zshrc 与会话目录状态。插件找不到二进制且允许下载时会尝试用 `curl` 从 GitHub Release 自动下载。
+确认 `~/.local/bin` 在 `PATH` 中，或把 `ZASK_BIN` 设为二进制绝对路径；运行 `zask doctor` 查看二进制、配置文件、插件文件、zshrc 与会话目录状态。插件找不到二进制且允许下载时会尝试用 `curl` 从 GitHub Release 自动下载。
 
 **输入中文/英文没有触发？**
 
-确认插件已加载、`oc-nl status` 显示“开启”，并且输入位于行首且为单行。以下情况会直接放行：首词是已知命令或当前目录存在的文件、以 `/`/`./`/`../`/`~` 开头、含 `=` 或 `://`、命中忽略前缀（含 `#`、`!`、`\`、`sudo ` 等），或英文首词是像 `find`/`git` 这样的真实命令。可检查 `triggers.*`，或在 Web「触发规则」页试跑，或直接用 `oc-nl agent "需求"`。
+确认插件已加载、`zask status` 显示“开启”，并且输入位于行首且为单行。以下情况会直接放行：首词是已知命令或当前目录存在的文件、以 `/`/`./`/`../`/`~` 开头、含 `=` 或 `://`、命中忽略前缀（含 `#`、`!`、`\`、`sudo ` 等），或英文首词是像 `find`/`git` 这样的真实命令。可检查 `triggers.*`，或在 Web「触发规则」页试跑，或直接用 `zask agent "需求"`。
 
 **agent 任务中途失败或提示“已达到最大步数”？**
 
 查看终端里每一步的命令与真实输出，失败时可以把错误信息作为补充说明再追问，或加大步数上限：
 
 ```bash
-oc-nl agent "继续完成刚才的任务" --max-steps 16
+zask agent "继续完成刚才的任务" --max-steps 16
 ```
 
-最大步数限制在 1–20。也可以减少一次性需求范围，或设置 `OC_NL_CMD_TIMEOUT` 避免长命令超时（默认 180 秒）。
+最大步数限制在 1–20。也可以减少一次性需求范围，或设置 `ZASK_CMD_TIMEOUT` 避免长命令超时（默认 180 秒）。
 
 **高风险命令一直提示/被拒绝？**
 
@@ -717,20 +717,20 @@ oc-nl agent "继续完成刚才的任务" --max-steps 16
 
 **为什么任务结束后当前终端目录变了？**
 
-agent 的 `cd` 会跨步骤保留并同步回当前终端（会话也记录 `cwd`）。任务结束时会打印 `oc-nl: 当前目录已切换 → <目录>`；想回到原目录执行 `cd -` 或显式 `cd` 即可。
+agent 的 `cd` 会跨步骤保留并同步回当前终端（会话也记录 `cwd`）。任务结束时会打印 `zask: 当前目录已切换 → <目录>`；想回到原目录执行 `cd -` 或显式 `cd` 即可。
 
 **提示 429 或免费额度不足？**
 
-oc-nl 会自动切换到 fallback 模型；如果全部失败，可稍后重试、在 Web「模型与服务」页调整主模型/替补顺序，或用 `oc-nl ping` 与 `oc-nl ping --model <ID>` 检查连通性。
+zask 会自动切换到 fallback 模型；如果全部失败，可稍后重试、在 Web「模型与服务」页调整主模型/替补顺序，或用 `zask ping` 与 `zask ping --model <ID>` 检查连通性。
 
 **Web 页面提示“需要访问令牌”或 401？**
 
-首页必须使用启动 `oc-nl web` 时终端打印的完整链接（含 `?token=...`）；API 调用必须在请求头携带 `X-OCNL-Token` 或查询参数 `?token=`。服务重启后旧 token 失效，请使用新打印的链接。
+首页必须使用启动 `zask web` 时终端打印的完整链接（含 `?token=...`）；API 调用必须在请求头携带 `X-ZASK-Token` 或查询参数 `?token=`。服务重启后旧 token 失效，请使用新打印的链接。
 
 **想清除会话记忆或回到默认配置？**
 
-删除 `~/.local/state/oc-nl/sessions/` 下对应 `<id>.json`（或整个目录）即可清除会话记忆；`oc-nl config reset` 或在 Web「关于与备份」页点击“重置全部配置”可恢复默认配置；也可以在 Web 中导出/导入配置 JSON 备份。若终端未自动刷新配置，可执行 `exec zsh`。
+删除 `~/.local/state/zask/sessions/` 下对应 `<id>.json`（或整个目录）即可清除会话记忆；`zask config reset` 或在 Web「关于与备份」页点击“重置全部配置”可恢复默认配置；也可以在 Web 中导出/导入配置 JSON 备份。若终端未自动刷新配置，可执行 `exec zsh`。
 
 **之前用过旧版内联实现，现在出现重复行为？**
 
-请参考“从旧内联实现迁移”：删除 `~/.zshrc` 中旧内联函数/旧钩子块，只保留 `plugins=(... oc-nl)`。本仓库安装脚本不会自动删除旧块，因为它无法可靠识别并安全改写任意用户自定义内容。
+请参考“从旧内联实现迁移”：删除 `~/.zshrc` 中旧内联函数/旧钩子块，只保留 `plugins=(... zask)`。本仓库安装脚本不会自动删除旧块，因为它无法可靠识别并安全改写任意用户自定义内容。

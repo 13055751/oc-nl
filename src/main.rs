@@ -23,21 +23,21 @@ fn usage() -> String {
     };
     let mut out = String::new();
     out.push_str(&ink.header(
-        &format!("oc-nl v{}", APP_VERSION),
+        &format!("zask v{}", APP_VERSION),
         "OpenCode 驱动的终端自然语言任务代理",
     ));
     out.push_str("\n\n");
     out.push_str(&format!("{}\n", ink.muted("常用命令:")));
-    out.push_str(&format!("{}\n", row("oc-nl setup", "启动首次配置向导 (OOBE TUI)")));
-    out.push_str(&format!("{}\n", row("oc-nl web [--port N]", "启动本地 Web 配置台（加 --no-open 不自动打开）")));
-    out.push_str(&format!("{}\n", row("oc-nl agent <需求>", "在当前终端多步执行自然语言任务并保留会话记忆")));
-    out.push_str(&format!("{}\n", row("oc-nl run <需求>", "agent 的别名")));
-    out.push_str(&format!("{}\n", row("oc-nl models [--json]", "列出内置免费模型与当前启用状态")));
-    out.push_str(&format!("{}\n", row("oc-nl doctor", "环境、插件与配置自检")));
-    out.push_str(&format!("{}\n", row("oc-nl ping [--model ID]", "测试当前模型连通性并输出 JSON")));
-    out.push_str(&format!("{}\n", row("oc-nl config show|get|set", "查看或修改配置项（另支持 path / reset / shell）")));
-    out.push_str(&format!("{}\n", row("oc-nl query --prompt ...", "低层接口：生成或修复单条命令并输出 JSON")));
-    out.push_str(&format!("{}\n", row("oc-nl version", "输出版本号")));
+    out.push_str(&format!("{}\n", row("zask setup", "启动首次配置向导 (OOBE TUI)")));
+    out.push_str(&format!("{}\n", row("zask web [--port N]", "启动本地 Web 配置台（加 --no-open 不自动打开）")));
+    out.push_str(&format!("{}\n", row("zask agent <需求>", "在当前终端多步执行自然语言任务并保留会话记忆")));
+    out.push_str(&format!("{}\n", row("zask run <需求>", "agent 的别名")));
+    out.push_str(&format!("{}\n", row("zask models [--json]", "列出内置免费模型与当前启用状态")));
+    out.push_str(&format!("{}\n", row("zask doctor", "环境、插件与配置自检")));
+    out.push_str(&format!("{}\n", row("zask ping [--model ID]", "测试当前模型连通性并输出 JSON")));
+    out.push_str(&format!("{}\n", row("zask config show|get|set", "查看或修改配置项（另支持 path / reset / shell）")));
+    out.push_str(&format!("{}\n", row("zask query --prompt ...", "低层接口：生成或修复单条命令并输出 JSON")));
+    out.push_str(&format!("{}\n", row("zask version", "输出版本号")));
     out
 }
 
@@ -186,15 +186,15 @@ fn sh_quote(s: &str) -> String {
 fn shell_export(cfg: &Config) -> String {
     let mut out = String::new();
     out.push_str(&format!(
-        "OC_NL_ENABLED={}\n",
+        "ZASK_ENABLED={}\n",
         if cfg.enabled { 1 } else { 0 }
     ));
     out.push_str(&format!(
-        "OC_NL_CHINESE={}\n",
+        "ZASK_CHINESE={}\n",
         if cfg.triggers.chinese { 1 } else { 0 }
     ));
     out.push_str(&format!(
-        "OC_NL_ENGLISH_MIN_WORDS={}\n",
+        "ZASK_ENGLISH_MIN_WORDS={}\n",
         cfg.triggers.english_min_words
     ));
     let items: Vec<String> = cfg
@@ -204,7 +204,7 @@ fn shell_export(cfg: &Config) -> String {
         .map(|p| sh_quote(p))
         .collect();
     out.push_str(&format!(
-        "OC_NL_IGNORE_PREFIXES=({})\n",
+        "ZASK_IGNORE_PREFIXES=({})\n",
         items.join(" ")
     ));
     out
@@ -250,7 +250,7 @@ fn cmd_config(args: &[String]) -> i32 {
             let key = match pos.get(1) {
                 Some(k) => k,
                 None => {
-                    eprintln!("用法: oc-nl config get <key>");
+                    eprintln!("用法: zask config get <key>");
                     return 1;
                 }
             };
@@ -270,7 +270,7 @@ fn cmd_config(args: &[String]) -> i32 {
             let key = match pos.get(1) {
                 Some(k) => k,
                 None => {
-                    eprintln!("用法: oc-nl config set <key> <value>");
+                    eprintln!("用法: zask config set <key> <value>");
                     return 1;
                 }
             };
@@ -355,12 +355,12 @@ fn cmd_query(args: &[String]) -> i32 {
         let cmd = one(result.command.as_deref().unwrap_or(""));
         let reason = one(result.reason.as_deref().unwrap_or(""));
         let err = one(result.error.as_deref().unwrap_or(""));
-        println!("OCNL_QUERY_OK={}", if result.ok { 1 } else { 0 });
-        println!("OCNL_CMD={}", sh_quote(&cmd));
-        println!("OCNL_REASON={}", sh_quote(&reason));
-        println!("OCNL_ERR={}", sh_quote(&err));
-        println!("OCNL_MODEL={}", sh_quote(&result.model));
-        println!("OCNL_LATENCY_MS={}", result.latency_ms);
+        println!("ZASK_QUERY_OK={}", if result.ok { 1 } else { 0 });
+        println!("ZASK_CMD={}", sh_quote(&cmd));
+        println!("ZASK_REASON={}", sh_quote(&reason));
+        println!("ZASK_ERR={}", sh_quote(&err));
+        println!("ZASK_MODEL={}", sh_quote(&result.model));
+        println!("ZASK_LATENCY_MS={}", result.latency_ms);
         return if result.ok { 0 } else { 1 };
     }
     match serde_json::to_string(&result) {
@@ -398,7 +398,7 @@ fn cmd_agent(args: &[String]) -> i32 {
         };
     }
     if request.trim().is_empty() {
-        eprintln!("用法: oc-nl agent <自然语言需求> [--mode cmd|fix] [--cwd DIR] [--session ID]");
+        eprintln!("用法: zask agent <自然语言需求> [--mode cmd|fix] [--cwd DIR] [--session ID]");
         return 1;
     }
     let cwd = flags
@@ -414,7 +414,7 @@ fn cmd_agent(args: &[String]) -> i32 {
         .get("max-steps")
         .and_then(|v| v.trim().parse::<usize>().ok())
         .or_else(|| {
-            std::env::var("OC_NL_MAX_STEPS")
+            std::env::var("ZASK_MAX_STEPS")
                 .ok()
                 .and_then(|v| v.trim().parse::<usize>().ok())
         })
@@ -494,7 +494,7 @@ fn cmd_models(args: &[String]) -> i32 {
         let width = ui::term_width();
         println!(
             "{}",
-            ink.header("oc-nl models", &format!("{} 个内置免费模型", list.len()))
+            ink.header("zask models", &format!("{} 个内置免费模型", list.len()))
         );
         println!(
             "{}  {}  {}  {}",
@@ -548,7 +548,7 @@ fn cmd_doctor() -> i32 {
         .unwrap_or_else(|_| "?".into());
     let zshrc_ok = config::zshrc_has_plugin();
     let plugin_file = config::home_dir()
-        .join(".oh-my-zsh/custom/plugins/oc-nl/oc-nl.plugin.zsh");
+        .join(".oh-my-zsh/custom/plugins/zask/zask.plugin.zsh");
     let plugin_ok = plugin_file.exists();
     let hist = logs::load(1000);
     let sessions_dir = config::state_dir().join("sessions");
@@ -571,7 +571,7 @@ fn cmd_doctor() -> i32 {
     let ok_tag = |msg: &str| format!("{} {}", ink.ok(ink.g_ok()), msg);
     let warn_tag = |msg: &str| format!("{} {}", ink.warn("!"), ink.warn(msg));
 
-    println!("{}", ink.header("oc-nl doctor", &format!("v{}", APP_VERSION)));
+    println!("{}", ink.header("zask doctor", &format!("v{}", APP_VERSION)));
     kv("二进制", &bin);
     kv(
         "配置文件",
@@ -603,9 +603,9 @@ fn cmd_doctor() -> i32 {
     kv(
         "zshrc 插件",
         &if zshrc_ok {
-            ok_tag("已启用 (oc-nl)")
+            ok_tag("已启用 (zask)")
         } else {
-            warn_tag("未检测到 oc-nl（可将 oc-nl 加入 plugins=()）")
+            warn_tag("未检测到 zask（可将 zask 加入 plugins=()）")
         },
     );
     kv(
@@ -657,7 +657,7 @@ fn run(args: &[String]) -> i32 {
             0
         }
         "version" | "--version" | "-v" | "-V" => {
-            println!("oc-nl {}", APP_VERSION);
+            println!("zask {}", APP_VERSION);
             0
         }
         "setup" | "init" | "oobe" => tui::run_setup(),

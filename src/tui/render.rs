@@ -24,7 +24,7 @@ pub fn render(app: &App, w: u16, h: u16) -> Canvas {
             h,
             &pal,
             &[
-                "oc-nl 配置向导",
+                "zask 配置向导",
                 "终端窗口太小",
                 "请放大到至少 30×9",
                 "或按 Ctrl+C 退出",
@@ -115,7 +115,7 @@ fn draw_welcome(c: &mut Canvas, lay: &Layout, app: &App) {
     )]));
     if h >= 15 {
         full.push(dc(vec![
-            sp("  oc-nl  ", Style::new(pal.card, pal.ink).bold()),
+            sp("  zask  ", Style::new(pal.card, pal.ink).bold()),
             sp("  欢迎使用", Style::new(pal.ink, pal.card).bold().underline()),
         ]));
         full.push(dc(vec![sp(
@@ -125,7 +125,7 @@ fn draw_welcome(c: &mut Canvas, lay: &Layout, app: &App) {
         full.push(blank());
     } else {
         full.push(dc(vec![
-            sp("  oc-nl  ", Style::new(pal.card, pal.ink).bold()),
+            sp("  zask  ", Style::new(pal.card, pal.ink).bold()),
             sp("  欢迎使用", Style::new(pal.ink, bg).bold()),
         ]));
     }
@@ -155,7 +155,7 @@ fn draw_welcome(c: &mut Canvas, lay: &Layout, app: &App) {
     if h >= 18 {
         full.push(blank());
         full.push(dc(vec![sp(
-            "所有设置保存在 ~/.config/oc-nl/config.toml，随时可用 oc-nl setup 重新打开。",
+            "所有设置保存在 ~/.config/zask/config.toml，随时可用 zask setup 重新打开。",
             Style::new(pal.muted, bg),
         )]));
     }
@@ -170,7 +170,7 @@ fn draw_welcome(c: &mut Canvas, lay: &Layout, app: &App) {
     doc.push(dl(vec![
         sp(" 首次配置向导 ", Style::new(pal.crimson, pal.crimson_bg).bold()),
         sp(" ", ink),
-        sp(" oc-nl ", Style::new(pal.card, pal.ink).bold()),
+        sp(" zask ", Style::new(pal.card, pal.ink).bold()),
     ]));
     let cta = dc(vec![sp(
         " 按 Enter 开始配置 → ",
@@ -683,7 +683,7 @@ fn draw_ping(c: &mut Canvas, lay: &Layout, app: &App) {
                     blank(),
                 ];
                 body.push(dl(vec![sp(
-                    "免费模型高峰期可能返回 429 限流，这是正常现象；正式使用时 oc-nl 会自动切换备用模型。",
+                    "免费模型高峰期可能返回 429 限流，这是正常现象；正式使用时 zask 会自动切换备用模型。",
                     Style::new(pal.muted, pal.amber_bg),
                 )]));
                 if !app.cfg.model.fallback.is_empty() {
@@ -833,7 +833,7 @@ fn draw_triggers(c: &mut Canvas, lay: &Layout, app: &App) {
         for sample in samples {
             let d = triggers::check(sample, &app.cfg.triggers);
             let verdict = if d.intercept {
-                " 交给 oc-nl 代理 "
+                " 交给 zask 代理 "
             } else {
                 " 直接放行 "
             };
@@ -1148,11 +1148,11 @@ fn draw_done(c: &mut Canvas, lay: &Layout, app: &App) {
     full.push(blank());
     full.push(section_bar("下一步", w, pal, pal.alt));
     full.push(dl(vec![sp(
-        " 1. 确认 ~/.zshrc 的 plugins=(...) 中有 oc-nl，然后执行 exec zsh 或重开终端。",
+        " 1. 确认 ~/.zshrc 的 plugins=(...) 中有 zask，然后执行 exec zsh 或重开终端。",
         Style::new(pal.ink, bg),
     )]));
     full.push(dl(vec![sp(
-        " 2. 直接输入自然语言，例如：查看占用 8080 端口的进程，oc-nl 会在当前终端直接多步执行直到完成。",
+        " 2. 直接输入自然语言，例如：查看占用 8080 端口的进程，zask 会在当前终端直接多步执行直到完成。",
         Style::new(pal.ink, bg),
     )]));
     full.push(dl(vec![sp(
@@ -1164,7 +1164,7 @@ fn draw_done(c: &mut Canvas, lay: &Layout, app: &App) {
         Style::new(pal.ink, bg),
     )]));
     full.push(dl(vec![sp(
-        " 5. 随时运行 oc-nl web 打开本地配置台，调整模型、提示词与触发规则。",
+        " 5. 随时运行 zask web 打开本地配置台，调整模型、提示词与触发规则。",
         Style::new(pal.ink, bg),
     )]));
     full.push(blank());

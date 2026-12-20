@@ -1,14 +1,14 @@
 [package]
-name = "oc-nl"
+name = "zask"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.88"
-description = "oc-nl — OpenCode-powered terminal task agent for zsh (Rust core, OMZ plugin, OOBE TUI, web config console)"
+description = "zask — OpenCode-powered terminal task agent for zsh (Rust core, OMZ plugin, OOBE TUI, web config console)"
 license = "MIT"
-repository = "https://github.com/revelune/oc-nl"
+repository = "https://github.com/revelune/zask"
 
 [[bin]]
-name = "oc-nl"
+name = "zask"
 path = "src/main.rs"
 
 [dependencies]

@@ -13,11 +13,11 @@ pub const STEP_TITLES: [&str; 5] = [
 ];
 
 pub const SIDEBAR_TIPS: [&str; 5] = [
-    "你好，我是墨团。接下来花一分钟，把 oc-nl 的模型、规则和偏好一次配好。所有设置都会保存在 ~/.config/oc-nl/config.toml，之后随时可以用 oc-nl setup 重新打开。",
+    "你好，我是墨团。接下来花一分钟，把 zask 的模型、规则和偏好一次配好。所有设置都会保存在 ~/.config/zask/config.toml，之后随时可以用 zask setup 重新打开。",
     "主模型决定默认质量，备用模型会在遇到 429 限流或模型不可用时自动接管。OpenCode 免费模型不需要真实 API Key，保持 public 即可。",
-    "这一步会真实请求一次推理网关。免费模型高峰期可能返回 429 限流，这是正常现象，稍后重试即可；正式使用时 oc-nl 会自动切换备用模型。",
+    "这一步会真实请求一次推理网关。免费模型高峰期可能返回 429 限流，这是正常现象，稍后重试即可；正式使用时 zask 会自动切换备用模型。",
     "在 zsh 里输入中文，或较长的英文短句，且首词不是已有命令时，插件会交给代理直接多步执行；高风险命令会先确认。以忽略前缀开头的内容直接交给 shell。",
-    "配置已经落盘。日常使用不需要打开任何界面：在终端里直接输入自然语言，oc-nl 会在当前终端多步执行直到完成，同一终端保留会话记忆与 cwd；失败后输入 fix 或 fix 说明 让墨团直接排错修复。",
+    "配置已经落盘。日常使用不需要打开任何界面：在终端里直接输入自然语言，zask 会在当前终端多步执行直到完成，同一终端保留会话记忆与 cwd；失败后输入 fix 或 fix 说明 让墨团直接排错修复。",
 ];
 
 pub const EFFORTS: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -127,7 +127,7 @@ pub fn draw_header(c: &mut Canvas, lay: &Layout, step: usize, model: &str, pal: 
     let x1 = lay.w - lay.mx;
     c.fill_rect(x0, base_y, x1 - x0, lay.header_h, Style::new(pal.ink, pal.paper), ' ');
     let mut x = c.put_str(x0, base_y, "▌", Style::new(pal.crimson, pal.paper).bold(), x1 - x0);
-    x = c.put_str(x, base_y, " oc-nl", Style::new(pal.ink, pal.paper).bold(), x1 - x);
+    x = c.put_str(x, base_y, " zask", Style::new(pal.ink, pal.paper).bold(), x1 - x);
     x = c.put_str(
         x,
         base_y,

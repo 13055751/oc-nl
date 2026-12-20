@@ -1,5 +1,5 @@
 #![allow(dead_code)]
-//! Shared inline terminal design system for oc-nl ("墨线左轨 · 终端任务手账").
+//! Shared inline terminal design system for zask ("墨线左轨 · 终端任务手账").
 //!
 //! Uses only `std`, `crossterm`, and `unicode-width` (zero extra crates):
 //! - Background-transparent adaptive palette that stays legible on both dark & light terminals
@@ -29,7 +29,7 @@ fn env_nonempty(k: &str) -> Option<String> {
 }
 
 fn detect_unicode() -> bool {
-    if let Some(v) = env_nonempty("OC_NL_ASCII") {
+    if let Some(v) = env_nonempty("ZASK_ASCII") {
         if matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes") {
             return false;
         }
@@ -47,7 +47,7 @@ fn detect_unicode() -> bool {
 }
 
 fn detect_level(is_tty: bool) -> ColorLevel {
-    if let Some(v) = env_nonempty("OC_NL_COLOR") {
+    if let Some(v) = env_nonempty("ZASK_COLOR") {
         match v.trim().to_ascii_lowercase().as_str() {
             "none" | "never" | "off" | "0" => return ColorLevel::None,
             "basic" | "16" => return ColorLevel::Basic,
@@ -260,7 +260,7 @@ impl Ink {
         if self.unicode { "→" } else { "->" }
     }
 
-    /// Brand header line: `▌ oc-nl · <subtitle>`
+    /// Brand header line: `▌ zask · <subtitle>`
     pub fn header(&self, title: &str, subtitle: &str) -> String {
         if subtitle.is_empty() {
             format!("{} {}", self.brand(self.g_brand()), self.bold(title))

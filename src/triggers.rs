@@ -78,7 +78,7 @@ fn has_cjk(s: &str) -> bool {
     })
 }
 
-/// Decide whether a line typed at the zsh prompt should be handed to the oc-nl agent.
+/// Decide whether a line typed at the zsh prompt should be handed to the zask agent.
 /// Mirrors the zsh plugin logic; the web console uses it for the live trigger tester.
 pub fn check(input: &str, tr: &TriggersConfig) -> Decision {
     let trimmed = input.trim();

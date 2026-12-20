@@ -165,7 +165,7 @@ fn handle_request(mut request: Request, token: &str) {
     if method == Method::Get && path == "/" {
         let token_ok = query_param(q, "token").map(|t| t == token).unwrap_or(false);
         if !token_ok {
-            let html = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>oc-nl</title></head><body style=\"font-family:system-ui;background:#fbf7ee;color:#18181b;padding:40px\"><h2>需要访问令牌</h2><p>请使用终端里打印的完整链接（含 <code>?token=…</code>）打开本页面。</p></body></html>";
+            let html = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>zask</title></head><body style=\"font-family:system-ui;background:#fbf7ee;color:#18181b;padding:40px\"><h2>需要访问令牌</h2><p>请使用终端里打印的完整链接（含 <code>?token=…</code>）打开本页面。</p></body></html>";
             respond_text(request, 403, "text/html; charset=utf-8", html.to_string());
             return;
         }
@@ -178,7 +178,7 @@ fn handle_request(mut request: Request, token: &str) {
         return;
     }
 
-    let token_ok = header_value(&request, "X-OCNL-Token")
+    let token_ok = header_value(&request, "X-ZASK-Token")
         .map(|t| t == token)
         .unwrap_or(false)
         || query_param(q, "token").map(|t| t == token).unwrap_or(false);
@@ -368,7 +368,7 @@ pub fn run(port_flag: Option<u16>, no_open: bool) -> i32 {
         .unwrap_or(requested_port);
     let token = make_token();
     let url = format!("http://127.0.0.1:{}/?token={}", actual_port, token);
-    println!("oc-nl web 配置台已启动");
+    println!("zask web 配置台已启动");
     println!("  地址: {}", url);
     println!("  提示: 按 Ctrl+C 停止服务");
     use std::io::Write;

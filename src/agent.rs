@@ -1,8 +1,8 @@
 //! Multi-step terminal agent: a natural-language request is executed directly in the
-//! current terminal. The model plans actions as JSON; oc-nl runs each zsh command,
+//! current terminal. The model plans actions as JSON; zask runs each zsh command,
 //! streams and captures output, feeds it back, and repeats until the task is done or
 //! the step limit is hit. Per-terminal conversation memory lives under
-//! `~/.local/state/oc-nl/sessions/<id>.json`.
+//! `~/.local/state/zask/sessions/<id>.json`.
 
 use crate::config::{self, Config};
 use crate::engine;
@@ -391,7 +391,7 @@ fn render_spark(ink: Ink, idx: usize) -> String {
     }
 }
 
-/// Optional 4-cell ink-rail sliding bar (`OC_NL_SPINNER=bar`) with per-cycle color shift.
+/// Optional 4-cell ink-rail sliding bar (`ZASK_SPINNER=bar`) with per-cycle color shift.
 fn render_ink_bar(ink: Ink, idx: usize) -> String {
     const POSITIONS: [usize; 6] = [0, 1, 2, 3, 2, 1];
     let step_in_cycle = idx % POSITIONS.len();
@@ -492,7 +492,7 @@ impl Spinner {
                 active: false,
             };
         }
-        let style = std::env::var("OC_NL_SPINNER")
+        let style = std::env::var("ZASK_SPINNER")
             .unwrap_or_default()
             .trim()
             .to_ascii_lowercase();
@@ -833,7 +833,7 @@ fn stream_pipe<R: Read + Send + 'static>(
 }
 
 fn cmd_timeout_secs() -> u64 {
-    std::env::var("OC_NL_CMD_TIMEOUT")
+    std::env::var("ZASK_CMD_TIMEOUT")
         .ok()
         .and_then(|v| v.trim().parse::<u64>().ok())
         .map(|v| v.clamp(1, 3600))
@@ -856,20 +856,20 @@ fn execute_command(command: &str, cwd: &Path, stream: bool) -> ExecResult {
             .unwrap_or(0),
         PROBE_COUNTER.fetch_add(1, Ordering::Relaxed)
     ));
-    let script = "eval \"$1\"\n__ocnl_rc=$?\npwd > \"$2\" 2>/dev/null\nexit $__ocnl_rc";
+    let script = "eval \"$1\"\n__zask_rc=$?\npwd > \"$2\" 2>/dev/null\nexit $__zask_rc";
     let script = script.to_string();
     let spawn_with = |prog: &str| -> io::Result<std::process::Child> {
         let mut cmd = Command::new(prog);
         cmd.arg("-c")
             .arg(&script)
-            .arg("oc-nl-agent")
+            .arg("zask-agent")
             .arg(command)
             .arg(&probe)
             .current_dir(cwd)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .env("OC_NL_AGENT", "1");
+            .env("ZASK_AGENT", "1");
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
@@ -1121,7 +1121,7 @@ fn resolve_session_id(arg: &Option<String>) -> String {
             return sanitize_session_id(s.trim());
         }
     }
-    if let Ok(s) = std::env::var("OC_NL_SESSION_ID") {
+    if let Ok(s) = std::env::var("ZASK_SESSION_ID") {
         if !s.trim().is_empty() {
             return sanitize_session_id(s.trim());
         }
