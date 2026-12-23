@@ -55,10 +55,32 @@ fn ensure_tls_provider() {
     });
 }
 
-fn build_http_client(timeout_secs: u64) -> Result<reqwest::Client, String> {
+fn opencode_proxy_enabled() -> bool {
+    for key in ["ZASK_OPENCODE_PROXY", "OC_NL_OPENCODE_PROXY"] {
+        if let Ok(v) = std::env::var(key) {
+            let trimmed = v.trim().to_ascii_lowercase();
+            if matches!(trimmed.as_str(), "1" | "true" | "yes" | "on") {
+                return true;
+            }
+            if matches!(trimmed.as_str(), "0" | "false" | "no" | "off") {
+                return false;
+            }
+        }
+    }
+    false
+}
+
+fn should_bypass_proxy(base_url: &str) -> bool {
+    o2a::is_opencode_free_lane(base_url) && !opencode_proxy_enabled()
+}
+
+fn build_http_client(timeout_secs: u64, base_url: &str) -> Result<reqwest::Client, String> {
     ensure_tls_provider();
-    reqwest::Client::builder()
-        .timeout(Duration::from_secs(timeout_secs))
+    let mut builder = reqwest::Client::builder().timeout(Duration::from_secs(timeout_secs));
+    if should_bypass_proxy(base_url) {
+        builder = builder.no_proxy();
+    }
+    builder
         .build()
         .map_err(|e| format!("初始化 HTTP 客户端失败：{}", e))
 }
@@ -463,7 +485,7 @@ pub async fn generate_text(
         };
     }
     let timeout_secs = eff.model.timeout_secs.clamp(3, 300);
-    let client = match build_http_client(timeout_secs) {
+    let client = match build_http_client(timeout_secs, &eff.model.base_url) {
         Ok(c) => c,
         Err(e) => {
             return TextResult {
@@ -605,7 +627,7 @@ pub async fn query(
     };
     let prompt = render_template(template, input);
     let timeout_secs = eff.model.timeout_secs.clamp(3, 300);
-    let client = match build_http_client(timeout_secs) {
+    let client = match build_http_client(timeout_secs, &eff.model.base_url) {
         Ok(c) => c,
         Err(e) => {
             return QueryResult {
@@ -743,7 +765,7 @@ pub async fn ping(cfg: &Config, model_override: Option<&str>) -> PingResult {
     };
     let timeout_secs = eff.model.timeout_secs.clamp(3, 300);
     let started = Instant::now();
-    let client = match build_http_client(timeout_secs) {
+    let client = match build_http_client(timeout_secs, &eff.model.base_url) {
         Ok(c) => c,
         Err(e) => {
             return PingResult {
